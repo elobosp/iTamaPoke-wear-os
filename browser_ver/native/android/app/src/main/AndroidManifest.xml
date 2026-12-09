@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No network or storage permission. Where there is no WebView (Wear
-         OS) a foreground service keeps the loopback-only game server alive
-         while the game runs in the browser; the notification permission is
-         optional, the service runs without it. -->
+    <!-- No storage permission. Where there is no WebView (Wear OS) the game
+         is served by a loopback-only server, and Android refuses to open
+         *any* socket (even 127.0.0.1) without INTERNET -- without it bind()
+         fails with EACCES. The server never listens on the network. A
+         foreground service keeps it alive while the game runs in the
+         browser; the notification permission is optional. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
