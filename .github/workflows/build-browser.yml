@@ -23,7 +23,7 @@ name: Build (browser)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, wearos]
     paths:
       - "browser_ver/**"
       - "upstream-expanded/**"
@@ -137,6 +137,10 @@ jobs:
 
   publish:
     needs: [web, android]
+    # Pages only deploys from main (the github-pages environment refuses
+    # other branches); on wearos the APK artifact from the android job is
+    # the deliverable.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
