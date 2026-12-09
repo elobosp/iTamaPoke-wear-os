@@ -3,7 +3,7 @@
 
     <!-- No storage permission. Where there is no WebView (Wear OS) the game
          is served by a loopback-only server, and Android refuses to open
-         *any* socket (even 127.0.0.1) without INTERNET -- without it bind()
+         *any* socket (even 127.0.0.1) without INTERNET: without it bind()
          fails with EACCES. The server never listens on the network. A
          foreground service keeps it alive while the game runs in the
          browser; the notification permission is optional. -->
