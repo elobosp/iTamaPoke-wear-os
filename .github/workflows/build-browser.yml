@@ -118,7 +118,15 @@ jobs:
       # no store listing to sign for -- LICENSE, personal use.
       - name: Build the APK
         working-directory: browser_ver/native/android
-        run: gradle assembleDebug --no-daemon --warning-mode=none
+        # Maven Central rate-limits shared runner IPs (HTTP 429) now and then;
+        # a plain retry after a pause gets through.
+        run: |
+          for attempt in 1 2 3; do
+            gradle assembleDebug --no-daemon --warning-mode=none && exit 0
+            echo "gradle failed (attempt $attempt/3), retrying in 60s" >&2
+            sleep 60
+          done
+          exit 1
 
       - name: Collect
         run: |
