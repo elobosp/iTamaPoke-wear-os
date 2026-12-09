@@ -21,11 +21,13 @@
 package com.itamapoke.web
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -34,44 +36,18 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
 import java.io.FileInputStream
 
-// Serves the player's own mons/ files (put there with `adb push`, since a
-// watch has no file picker) at /extmons/ -- see web/extassets.js. Lists them
-// in index.json; serves each by bare name. Only the known mons file names
-// are exposed, and no path separators ever reach the File().
-private class ExtMonsHandler(private val filesDir: File) : WebViewAssetLoader.PathHandler {
-    private val known = Regex(
-        "^(thumbs\\.bin|ps?\\d{1,3}\\.bin|psnd\\d{1,3}\\.(m4a|mp3|wav|ogg)|dex_entries_[a-z]{2}\\.txt)$",
-        RegexOption.IGNORE_CASE
-    )
-
-    // `adb push mons <files dir>` lands in files/mons; pushing the files
-    // straight in works too.
-    private fun base(): File = File(filesDir, "mons").takeIf { it.isDirectory } ?: filesDir
-
+// WebView path: serves the adb-pushed mons/ at /extmons/ (see ExtMons.kt).
+private class ExtMonsHandler(private val ext: ExtMons) : WebViewAssetLoader.PathHandler {
     override fun handle(path: String): WebResourceResponse? {
-        val dir = base()
         if (path == "index.json") {
-            val arr = JSONArray()
-            dir.listFiles()?.filter { it.isFile && known.matches(it.name) }?.forEach {
-                arr.put(JSONObject().put("name", it.name).put("size", it.length()).put("mtime", it.lastModified()))
-            }
-            return WebResourceResponse("application/json", "utf-8", arr.toString().byteInputStream())
+            return WebResourceResponse("application/json", "utf-8", ext.indexJson().byteInputStream())
         }
-        if (!known.matches(path)) return null
-        val f = File(dir, path)
-        if (!f.isFile) return null
-        val mime = when {
-            path.endsWith(".txt", true) -> "text/plain"
-            path.endsWith(".m4a", true) -> "audio/mp4"
-            else -> "application/octet-stream"
-        }
-        return WebResourceResponse(mime, null, FileInputStream(f))
+        val f = ext.file(path) ?: return null
+        return WebResourceResponse(ext.mime(path), null, FileInputStream(f))
     }
 }
 
@@ -100,6 +76,13 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Wear OS ships no WebView (new WebView() throws
+        // UnsupportedOperationException): serve the game from a local
+        // server and open it in the device's browser instead.
+        if (!packageManager.hasSystemFeature("android.software.webview")) {
+            launchInBrowser()
+            return
+        }
         // A watch must be allowed to sleep (small battery); a phone keeps the
         // game on while you play.
         val isWatch = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
@@ -116,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             // getExternalFilesDir also creates the folder, so `adb push` has a target.
-            .apply { getExternalFilesDir(null)?.let { addPathHandler("/extmons/", ExtMonsHandler(it)) } }
+            .apply { getExternalFilesDir(null)?.let { addPathHandler("/extmons/", ExtMonsHandler(ExtMons(it))) } }
             .build()
 
         webView.webViewClient = object : WebViewClient() {
@@ -157,6 +140,26 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(
             "https://appassets.androidplatform.net/assets/web/index.html" + if (isWatch) "?watch=1" else ""
         )
+    }
+
+    private fun launchInBrowser() {
+        try {
+            LocalServer.get(this).start()
+        } catch (e: java.io.IOException) {
+            Toast.makeText(this, "Server failed: ${e.message}", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
+        ContextCompat.startForegroundService(this, Intent(this, ServerService::class.java))
+        val url = Uri.parse("http://127.0.0.1:${LocalServer.PORT}/index.html?watch=1")
+        val view = Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(Intent(view).setPackage("com.sec.android.app.sbrowser"))
+        } catch (e: ActivityNotFoundException) {
+            try { startActivity(view) } catch (e2: ActivityNotFoundException) {
+                Toast.makeText(this, "No browser found", Toast.LENGTH_LONG).show()
+            }
+        }
+        finish()
     }
 
     override fun onDestroy() {

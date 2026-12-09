@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No uses-permission: the app needs neither network nor storage.
-         Files the player picks arrive through the system picker as
-         content URIs the WebView reads directly. -->
+    <!-- No network or storage permission. Where there is no WebView (Wear
+         OS) a foreground service keeps the loopback-only game server alive
+         while the game runs in the browser; the notification permission is
+         optional, the service runs without it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- The launcher icon is generated at build time from
          Resources/DefaultAppIcon.png (the generic egg mascot) into
@@ -20,6 +24,14 @@
         android:theme="@style/Theme.ITamaPoke">
         <!-- Runs without a paired phone. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <service
+            android:name=".ServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="loopback web server for the game page" />
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true"
