@@ -41,3 +41,9 @@ browser_ver/native/android/app/src/main/res/mipmap-*/
 browser_ver/native/android/.gradle/
 browser_ver/native/android/app/build/
 browser_ver/native/android/local.properties
+
+# Skill artifacts (specs, plans, scratch) -- not versioned on purpose.
+docs/superpowers/
+.superpowers/
+.playwright-cli/
+graphify-out/
