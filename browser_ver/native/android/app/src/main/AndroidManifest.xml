@@ -10,11 +10,16 @@
          res/mipmap-*/ic_launcher.png by the CI workflow. For a local
          Android Studio build, add one with Image Asset, or drop any PNG at
          app/src/main/res/mipmap-xxxhdpi/ic_launcher.png. -->
+    <!-- Wear OS: required="false" so the same APK still installs on a phone. -->
+    <uses-feature android:name="android.hardware.type.watch" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="iTamaPoke"
-        android:theme="@style/Theme.AppCompat.NoActionBar">
+        android:theme="@style/Theme.ITamaPoke">
+        <!-- Runs without a paired phone. -->
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

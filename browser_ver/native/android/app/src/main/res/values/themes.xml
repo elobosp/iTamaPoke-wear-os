@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wear OS' swipe-from-the-left-edge-to-leave gesture would fight the
+         game's own swipes; off here (ignored on phones). Leave the app with
+         the Home button. -->
+    <style name="Theme.ITamaPoke" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
+</resources>

@@ -31,6 +31,7 @@ const FILES = [
   "./minigames.js",
   "./dexentry.js",
   "./cry.js",
+  "./extassets.js",
   "./dex.js",
   "./battle.js",
   "./card.js",

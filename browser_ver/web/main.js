@@ -1487,6 +1487,19 @@ loadSoundMode();
 refreshCryIndex();
 // The Pokédex thumbnail atlas, if thumbs.bin has been loaded.
 refreshThumbs();
+// Watch shell: pull in whatever `adb push` left in the app's files dir.
+// Lookups that ran before this finished cached "no sprite", so drop them the
+// same way the Load sprites… picker does.
+if (document.documentElement.classList.contains("watch")) {
+  importExternalMons().then(async (n) => {
+    if (n === 0) return;
+    spriteCache.clear();
+    spriteLoading.clear();
+    currentDex = 0;
+    loadingDex = -1;
+    await refreshThumbs();
+  }).catch((e) => console.warn("[extmons]", e));
+}
 
 createTPCore({
   onSfx(id) { playSfx(id); },

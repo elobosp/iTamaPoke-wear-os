@@ -22,6 +22,7 @@ package com.itamapoke.web
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -34,6 +35,45 @@ import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+
+// Serves the player's own mons/ files (put there with `adb push`, since a
+// watch has no file picker) at /extmons/ -- see web/extassets.js. Lists them
+// in index.json; serves each by bare name. Only the known mons file names
+// are exposed, and no path separators ever reach the File().
+private class ExtMonsHandler(private val filesDir: File) : WebViewAssetLoader.PathHandler {
+    private val known = Regex(
+        "^(thumbs\\.bin|ps?\\d{1,3}\\.bin|psnd\\d{1,3}\\.(m4a|mp3|wav|ogg)|dex_entries_[a-z]{2}\\.txt)$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // `adb push mons <files dir>` lands in files/mons; pushing the files
+    // straight in works too.
+    private fun base(): File = File(filesDir, "mons").takeIf { it.isDirectory } ?: filesDir
+
+    override fun handle(path: String): WebResourceResponse? {
+        val dir = base()
+        if (path == "index.json") {
+            val arr = JSONArray()
+            dir.listFiles()?.filter { it.isFile && known.matches(it.name) }?.forEach {
+                arr.put(JSONObject().put("name", it.name).put("size", it.length()).put("mtime", it.lastModified()))
+            }
+            return WebResourceResponse("application/json", "utf-8", arr.toString().byteInputStream())
+        }
+        if (!known.matches(path)) return null
+        val f = File(dir, path)
+        if (!f.isFile) return null
+        val mime = when {
+            path.endsWith(".txt", true) -> "text/plain"
+            path.endsWith(".m4a", true) -> "audio/mp4"
+            else -> "application/octet-stream"
+        }
+        return WebResourceResponse(mime, null, FileInputStream(f))
+    }
+}
 
 class MainActivity : AppCompatActivity() {
 
@@ -60,7 +100,10 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // A watch must be allowed to sleep (small battery); a phone keeps the
+        // game on while you play.
+        val isWatch = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+        if (!isWatch) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val webView = WebView(this)
         setContentView(webView)
@@ -72,6 +115,8 @@ class MainActivity : AppCompatActivity() {
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // getExternalFilesDir also creates the folder, so `adb push` has a target.
+            .apply { getExternalFilesDir(null)?.let { addPathHandler("/extmons/", ExtMonsHandler(it)) } }
             .build()
 
         webView.webViewClient = object : WebViewClient() {
@@ -108,7 +153,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+        // ?watch=1 switches the page to the round full-screen layout.
+        webView.loadUrl(
+            "https://appassets.androidplatform.net/assets/web/index.html" + if (isWatch) "?watch=1" else ""
+        )
     }
 
     override fun onDestroy() {
