@@ -1,0 +1,183 @@
+// The game screen: runs the core's clock and turns touch and bezel into
+// commands. What it looks like is PetRenderer's job.
+package com.itamapoke.wear.ui
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.game.Game
+import java.util.Calendar
+
+private const val FRAME_MS = 50L      // sprite frames are 50 ms or longer
+private const val MENU_MS = 6_000L
+private const val SWIPE_UNITS = 80f
+
+@Composable
+fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
+    val renderer = remember(mons) { PetRenderer(mons) }
+    val foodFocus = remember { FocusRing(4, focus.stepPx) }
+    val starters = remember {
+        StarterCursor(FocusRing(Core.tp_starter_count(), focus.stepPx))
+    }
+    var frameMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var menuUntil by remember { mutableLongStateOf(0L) }
+    val requester = remember { FocusRequester() }
+    val clicks = remember { ButtonClicks() }
+
+    fun run(command: Command) {
+        when (command) {
+            Command.None -> return
+            Command.NextLanguage -> Core.tp_set_language((Core.tp_language() + 1) % LANGUAGE_CODES.size)
+            is Command.ChooseStarter -> {
+                Core.tp_choose_starter(Core.tp_starter_dex(command.slot))
+                game.saveNow(SystemClock.elapsedRealtime())  // once only: do not wait for the autosave
+            }
+            Command.TapEgg -> {
+                Core.tp_egg_tap()
+                game.saveNow(SystemClock.elapsedRealtime())
+            }
+            Command.OpenFeed -> {
+                foodFocus.reset()
+                menuUntil = frameMs + MENU_MS
+            }
+            Command.CloseMenu -> menuUntil = 0
+            is Command.FeedBerry -> {
+                Core.tp_feed_berry(command.color)
+                menuUntil = 0
+            }
+            Command.FeedCandy -> {
+                Core.tp_feed_candy()
+                menuUntil = 0
+            }
+            Command.ToggleLight -> Core.tp_toggle_light()
+            Command.Clean -> Core.tp_clean()
+            Command.Caress -> Core.tp_caress()
+        }
+    }
+
+    LaunchedEffect(game) {
+        while (true) {
+            withFrameMillis { }
+            val now = SystemClock.elapsedRealtime()
+            if (now - frameMs >= FRAME_MS) {
+                game.frame(now)
+                frameMs = now
+                clicks.due(now)?.let { run(it) }
+            }
+        }
+    }
+    // The bezel only reports to a focused node.
+    LaunchedEffect(Unit) { requester.requestFocus() }
+
+    // The watch only hands apps its lower button (Back), and the bezel has
+    // no click: the button confirms, twice in a menu goes back. Leaving is
+    // the upper (Home) button.
+    BackHandler {
+        val confirm =
+            if (Core.tp_awaiting_starter() != 0) {
+                starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
+            } else {
+                Taps.confirm(
+                    isEgg = Core.tp_is_egg() != 0,
+                    sleeping = Core.tp_sleeping() != 0,
+                    feedOpen = frameMs < menuUntil,
+                    focused = Action.values()[focus.index],
+                    focusedFood = foodFocus.index,
+                )
+            }
+        val now = SystemClock.elapsedRealtime()
+        val inMenu = frameMs < menuUntil
+        if (inMenu) menuUntil = frameMs + MENU_MS  // still choosing
+        clicks.press(now, inMenu, confirm)?.let { run(it) }
+    }
+
+    Canvas(
+        Modifier
+            .fillMaxSize()
+            .onRotaryScrollEvent {
+                val delta = it.verticalScrollPixels
+                clicks.cancel()
+                when {
+                    Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
+                    frameMs < menuUntil -> {
+                        foodFocus.onRotary(delta)
+                        menuUntil = frameMs + MENU_MS  // still choosing
+                    }
+                    else -> focus.onRotary(delta)
+                }
+                true
+            }
+            .focusRequester(requester)
+            .focusable()
+            .pointerInput(game) {
+                detectTapGestures { at ->
+                    clicks.cancel()
+                    val unit = minOf(size.width, size.height) / TP.screen
+                    val x = at.x / unit
+                    val y = at.y / unit
+                    run(
+                        if (Core.tp_awaiting_starter() != 0) {
+                            Taps.starter(x, y, starters.page, Core.tp_starter_count())
+                        } else {
+                            Taps.idle(
+                                x, y,
+                                isEgg = Core.tp_is_egg() != 0,
+                                sleeping = Core.tp_sleeping() != 0,
+                                feedOpen = frameMs < menuUntil,
+                            )
+                        },
+                    )
+                }
+            }
+            .pointerInput(game) {
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        val units = dragged / (size.width / TP.screen)
+                        if (Core.tp_awaiting_starter() != 0 && kotlin.math.abs(units) > SWIPE_UNITS) {
+                            val step = if (units < 0) 1 else -1
+                            starters.showPage(
+                                Taps.page(starters.page, step, Core.tp_starter_count()),
+                            )
+                        }
+                    },
+                ) { _, amount -> dragged += amount }
+            },
+    ) {
+        // Reading frameMs here is what makes each tick repaint.
+        val now = frameMs
+        val ui = SceneUi(
+            focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
+        )
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        drawIntoCanvas {
+            val canvas = it.nativeCanvas
+            val saved = canvas.save()
+            val unit = size.minDimension / TP.screen
+            canvas.scale(unit, unit)
+            renderer.draw(canvas, now, hour, ui)
+            canvas.restoreToCount(saved)
+        }
+    }
+}

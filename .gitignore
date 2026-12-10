@@ -41,3 +41,17 @@ browser_ver/native/android/app/src/main/res/mipmap-*/
 browser_ver/native/android/.gradle/
 browser_ver/native/android/app/build/
 browser_ver/native/android/local.properties
+
+# Skill artifacts (specs, plans, scratch) -- not versioned on purpose.
+docs/superpowers/
+.superpowers/
+.playwright-cli/
+graphify-out/
+
+# native_wear: Gradle/CMake output and the local SDK path.
+native_wear/.gradle/
+native_wear/build/
+native_wear/app/build/
+native_wear/app/.cxx/
+native_wear/local.properties
+__pycache__/

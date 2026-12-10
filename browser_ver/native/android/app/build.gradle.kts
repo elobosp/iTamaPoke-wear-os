@@ -15,6 +15,20 @@ android {
         versionName = "0.9.0"
     }
 
+    // A fixed debug key. The SDK's default debug key is generated per
+    // machine, so every CI run signed with a different one and `adb install -r`
+    // refused to update over the previous build (the pushed mons and app data
+    // were lost on each uninstall). Debug-only, throwaway: this signs a
+    // personal sideload, not a store release.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

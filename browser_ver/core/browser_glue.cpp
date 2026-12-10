@@ -43,9 +43,18 @@ Pet &tp_battle_pet() { return gPet; }
 // TPSetSfxHook trampoline both use) -- here it just forwards the id to a JS
 // function, same shape as TPPet.mm's Objective-C block trampoline. web/'s
 // audio module (not yet written) supplies `Module.onSfx`.
+#ifdef __EMSCRIPTEN__
 EM_JS(void, tp_js_on_sfx, (int id), {
   if (Module.onSfx) Module.onSfx(id);
 });
+#else
+// Native builds (native_wear/, Android and the host tests) have no JS side:
+// whoever hosts the core installs this.
+void (*tp_sfx_hook)(int) = nullptr;
+static void tp_js_on_sfx(int id) {
+  if (tp_sfx_hook) tp_sfx_hook(id);
+}
+#endif
 
 void sfxPlay(uint8_t id) { tp_js_on_sfx((int)id); }
 
@@ -94,6 +103,21 @@ void tp_tick(uint32_t nowMs) {
     gPet.syncClock((uint32_t)std::time(nullptr));
   }
   gPet.update(g_millis);
+}
+
+// For a host that stopped calling tp_tick() for a long while but kept this
+// module alive (an Android app in the background): do what a fresh launch
+// does. Without it the same gap is walked twice -- syncClock() applies it with
+// the offline rules and then update() replays every minute of it live, with no
+// mercy floor and with neglect counting. begin() re-reads what the last
+// export stored and restarts the live-tick clock. Not called by the web build.
+EMSCRIPTEN_KEEPALIVE
+void tp_resume(uint32_t nowMs) {
+  g_millis = nowMs;
+  if (!gStarted) return;  // the first tick does all of this
+  gPet.begin();
+  gPet.syncClock((uint32_t)std::time(nullptr));
+  gLastClockSyncMs = nowMs;
 }
 
 // A minimal end-to-end smoke test for the very first WASM build: proves

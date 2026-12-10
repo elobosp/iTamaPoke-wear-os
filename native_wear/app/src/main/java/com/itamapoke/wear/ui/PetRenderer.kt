@@ -1,0 +1,306 @@
+// Draws the starter picker and the idle screen in the 466-unit square, a port
+// of web/main.js (draw, drawStarterSelect, drawEgg, drawPet, drawBar,
+// drawFeedMenu) with watch-sized text. Reads the core directly, once a frame.
+package com.itamapoke.wear.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.assets.Tpk2
+import com.itamapoke.wear.assets.Tpk2Sprite
+import com.itamapoke.wear.core.Core
+
+/** Screen state the core knows nothing about. */
+data class SceneUi(
+    val focus: Int,
+    val feedOpen: Boolean,
+    val foodFocus: Int,
+    val starterPage: Int,
+    val starterSelected: Int?,
+)
+
+/** In the order tp_set_language takes them. */
+val LANGUAGE_CODES = listOf("ES", "EN", "FR", "DE", "IT", "PT", "KR", "kr")
+
+private const val ACT_IDLE = 0
+private const val ACT_SLEEP = 3
+private const val ACT_EAT = 4
+
+class PetRenderer(private val mons: MonsDir) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    }
+    private val pixels = Paint().apply { isFilterBitmap = false }
+    private val box = RectF()
+
+    private data class FrameKey(val sprite: Tpk2Sprite, val act: Int, val frame: Int)
+
+    private val frames = object : LinkedHashMap<FrameKey, Bitmap>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FrameKey, Bitmap>) = size > 48
+    }
+    private val icons = HashMap<PixelIcon, Bitmap>()
+
+    fun draw(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
+        if (Core.tp_awaiting_starter() != 0) drawStarters(c, ui.starterPage, ui.starterSelected) else drawIdle(c, nowMs, hour, ui)
+    }
+
+    private fun drawStarters(c: Canvas, page: Int, selected: Int?) {
+        c.drawColor(Palette.bgDay)
+        write(c, TextSlot.StarterTitle, Core.tp_choose_starter_title())
+        val language = Core.tp_language()
+        write(c, TextSlot.Generation, if (language >= 6) "${page + 1}세대" else "GEN ${page + 1}")
+
+        roundRect(c, TP.pillLeft, TP.pillTop, TP.pillWidth, TP.pillHeight, 10f, Palette.white)
+        outline(c, TP.pillLeft, TP.pillTop, TP.pillWidth, TP.pillHeight, 10f, Palette.ink, 2f)
+        write(c, TextSlot.Language, "${LANGUAGE_CODES.getOrElse(language) { "?" }} >")
+
+        val count = Core.tp_starter_count()
+        val first = page * TP.rows
+        for (row in 0 until minOf(TP.rows, count - first)) {
+            val dex = Core.tp_starter_dex(first + row)
+            val top = Layout.starterRowTop(row)
+            roundRect(c, TP.rowLeft, top, TP.rowWidth, TP.rowHeight, 14f, Palette.white)
+            val accent = rgb565ToArgb(Core.tp_dex_accent(dex))
+            outline(c, TP.rowLeft, top, TP.rowWidth, TP.rowHeight, 14f, accent, 4f)
+            if (selected == first + row) {
+                outline(
+                    c, TP.rowLeft - 5f, top - 5f, TP.rowWidth + 10f, TP.rowHeight + 10f,
+                    18f, Palette.ink, 6f,
+                )
+            }
+            drawThumb(c, mons.sprite(dex, false), 80f, top + 4f, 64f)
+            write(c, starterSlots[row], Core.tp_dex_name(dex), centred = false)
+        }
+
+        val pages = (count + TP.rows - 1) / TP.rows
+        for (i in 0 until pages) {
+            val x = TP.cx + (i - (pages - 1) / 2f) * 26f
+            fill.color = Palette.ink
+            stroke.color = Palette.ink
+            stroke.strokeWidth = 2f
+            if (i == page) c.drawCircle(x, 404f, 8f, fill) else c.drawCircle(x, 404f, 6f, stroke)
+        }
+    }
+
+    private fun drawIdle(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
+        val egg = Core.tp_is_egg() != 0
+        val sleeping = Core.tp_sleeping() != 0
+        val night = Scene.isNight(hour, sleeping)
+        val ink = if (night) Palette.inkNight else Palette.ink
+        val species = Core.tp_species_id()
+        Scene.draw(c, nowMs, hour, night, if (egg) 0 else Core.tp_dex_biome(species))
+
+        val header = Core.tp_header_name()
+        write(c, TextSlot.Header, header, night, plate = true)
+        val status = when {
+            Core.tp_ceremony() != 0 -> Core.tp_ceremony_message()
+            egg -> Core.tp_egg_message()
+            else -> Core.tp_status_message()
+        }
+        write(c, TextSlot.Status, status, night, plate = true)
+
+        if (egg) {
+            drawEgg(c, Core.tp_egg_cracks())
+            panel(c, night)
+            val rarity = Core.tp_egg_rarity_label()
+            if (rarity.isNotEmpty()) write(c, TextSlot.EggRarity, rarity, night)
+            write(c, TextSlot.Pokedex, Core.tp_pokedex_line(), night)
+            return
+        }
+
+        // The header starts with "*" for a shiny (S_NAME_FMT); the core has no
+        // other export for the current creature.
+        drawPet(c, nowMs, mons.sprite(species, header.startsWith("*")), species, sleeping, night)
+        if (Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, 283f, 114f, 2f)
+        for (i in 0 until Core.tp_poops()) drawIcon(c, Icons.poop, 36f + i * 46f, 244f, 2f)
+
+        panel(c, night)
+        drawBar(c, TextSlot.BarTopLeft, 0, Core.tp_fullness(), night)
+        drawBar(c, TextSlot.BarTopRight, 1, Core.tp_joy(), night)
+        drawBar(c, TextSlot.BarBottomLeft, 2, Core.tp_energy(), night)
+        drawBar(c, TextSlot.BarBottomRight, 3, Core.tp_hygiene(), night)
+
+        val half = TP.btnHalf
+        // Asleep the button can only wake, so the ring says so.
+        val focused = if (sleeping) Action.Light.ordinal else ui.focus
+        for (action in Action.values()) {
+            val left = action.x - half
+            val top = action.y - half
+            if (!sleeping) roundRect(c, left, top, half * 2, half * 2, 14f, Palette.white)
+            outline(c, left, top, half * 2, half * 2, 14f, ink, 2f)
+            if (!sleeping || action == Action.Light) {
+                drawIcon(c, iconOf(action), action.x - 16f, action.y - 16f, 2f)
+            }
+            if (!ui.feedOpen && action.ordinal == focused) {
+                outline(c, left - 3f, top - 3f, half * 2 + 6f, half * 2 + 6f, 16f, ink, 6f)
+            }
+        }
+
+        if (sleeping) write(c, TextSlot.Sleeping, "Zz", night = true)
+        if (ui.feedOpen) drawFeedMenu(c, ui.foodFocus)
+    }
+
+    private fun drawPet(
+        c: Canvas, nowMs: Long, sprite: Tpk2Sprite?, species: Int, sleeping: Boolean, night: Boolean,
+    ) {
+        val wanted = when {
+            sleeping -> ACT_SLEEP
+            Core.tp_eating() != 0 -> ACT_EAT
+            else -> ACT_IDLE
+        }
+        val act = if (sprite?.actions?.get(wanted) != null) wanted else ACT_IDLE
+        val a = sprite?.actions?.get(act)
+        if (sprite == null || a == null) {
+            // No file pushed for this species: say which creature it is.
+            text.textSize = 96f
+            text.textAlign = Paint.Align.CENTER
+            text.color = if (night) Palette.inkNight else Palette.ink
+            c.drawText("?", TP.cx, TP.petCY + 30f, text)
+            write(c, TextSlot.FallbackName, Core.tp_dex_name(species), night, plate = true)
+            return
+        }
+        val frame = Tpk2.frameIndexAt(a, nowMs, true)
+        val bitmap = bitmapOf(sprite, act, frame) ?: return
+        val scale = Tpk2.scaleFor(sprite, a)
+        val width = a.w * scale.toFloat()
+        val left = TP.cx - width / 2
+        val top = TP.petGround - (if (a.base > 0) a.base else a.h) * scale.toFloat()
+        box.set(left, top, left + width, top + a.h * scale.toFloat())
+        c.drawBitmap(bitmap, null, box, pixels)
+    }
+
+    private fun drawThumb(c: Canvas, sprite: Tpk2Sprite?, left: Float, top: Float, side: Float) {
+        val a = sprite?.actions?.get(ACT_IDLE) ?: return
+        val bitmap = bitmapOf(sprite, ACT_IDLE, 0) ?: return
+        val scale = side / maxOf(a.w, a.h)
+        val l = left + (side - a.w * scale) / 2
+        val t = top + (side - a.h * scale) / 2
+        box.set(l, t, l + a.w * scale, t + a.h * scale)
+        c.drawBitmap(bitmap, null, box, pixels)
+    }
+
+    private fun bitmapOf(sprite: Tpk2Sprite, act: Int, frame: Int): Bitmap? {
+        val key = FrameKey(sprite, act, frame)
+        frames[key]?.let { return it }
+        val a = sprite.actions[act] ?: return null
+        val argb = Tpk2.frameArgb(sprite, act, frame) ?: return null
+        return Bitmap.createBitmap(argb, a.w, a.h, Bitmap.Config.ARGB_8888).also { frames[key] = it }
+    }
+
+    private fun drawIcon(c: Canvas, icon: PixelIcon, left: Float, top: Float, scale: Float) {
+        val bitmap = icons.getOrPut(icon) {
+            Bitmap.createBitmap(icon.argb, icon.w, icon.h, Bitmap.Config.ARGB_8888)
+        }
+        box.set(left, top, left + icon.w * scale, top + icon.h * scale)
+        c.drawBitmap(bitmap, null, box, pixels)
+    }
+
+    private fun drawEgg(c: Canvas, cracks: Int) {
+        val cy = TP.petCY
+        box.set(TP.cx - 60f, cy - 75f, TP.cx + 60f, cy + 75f)
+        fill.color = 0xFFF6F0DC.toInt()
+        c.drawOval(box, fill)
+        stroke.color = Palette.ink
+        stroke.strokeWidth = 3f
+        c.drawOval(box, stroke)
+        fill.color = 0xFFD8C9A4.toInt()
+        c.drawCircle(TP.cx - 22f, cy - 10f, 9f, fill)
+        c.drawCircle(TP.cx + 14f, cy + 8f, 9f, fill)
+        c.drawCircle(TP.cx - 6f, cy + 34f, 9f, fill)
+        fun crack(x: Float, y: Float, dx: Float) {
+            c.drawLine(x, y, x + dx, y + 12f, stroke)
+            c.drawLine(x + dx, y + 12f, x, y + 24f, stroke)
+            c.drawLine(x, y + 24f, x + dx, y + 36f, stroke)
+        }
+        if (cracks >= 1) crack(TP.cx + 6f, cy - 46f, 10f)
+        if (cracks >= 2) crack(TP.cx - 18f, cy + 4f, -12f)
+    }
+
+    private fun panel(c: Canvas, night: Boolean) {
+        fill.color = if (night) Palette.bgNight else Palette.bgDay
+        c.drawRect(0f, TP.panelTop, TP.screen, TP.screen, fill)
+    }
+
+    private fun drawBar(c: Canvas, slot: TextSlot, index: Int, value: Int, night: Boolean) {
+        write(c, slot, Core.tp_bar_label(index), night, centred = false)
+        val left = slot.left + slot.maxWidth + 4f
+        val top = slot.cy - TP.barHeight / 2
+        roundRect(c, left, top, TP.barWidth, TP.barHeight, 5f, Palette.track)
+        val width = (TP.barWidth - 4f) * value.coerceIn(0, 100) / 100f
+        if (width > 0f) {
+            val color = if (value >= 50) Palette.barOk else if (value >= 25) Palette.barWarn else Palette.barBad
+            roundRect(c, left + 2f, top + 2f, width, TP.barHeight - 4f, 4f, color)
+        }
+    }
+
+    private fun drawFeedMenu(c: Canvas, focus: Int) {
+        val width = 4 * TP.foodColumn
+        roundRect(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.white)
+        outline(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.ink, 2f)
+        (Icons.berries + Icons.candy).forEachIndexed { i, icon ->
+            drawIcon(c, icon, TP.foodLeft + 9f + i * TP.foodColumn, TP.foodTop + 8f, 3f)
+        }
+        outline(
+            c, TP.foodLeft + focus * TP.foodColumn + 3f, TP.foodTop + 3f,
+            TP.foodColumn - 6f, TP.foodHeight - 6f, 10f, Palette.ink, 5f,
+        )
+    }
+
+    /** One line in [slot], shrunk or cut to fit. [plate] puts the role's
+     *  background behind it, for text over the painted scene. */
+    private fun write(
+        c: Canvas,
+        slot: TextSlot,
+        value: String,
+        night: Boolean = false,
+        centred: Boolean = true,
+        plate: Boolean = false,
+    ) {
+        val (shown, size) = Layout.fitText(value, Layout.textSize(slot.role), slot.maxWidth) { s, px ->
+            text.textSize = px
+            text.measureText(s)
+        }
+        text.textSize = size
+        text.textAlign = if (centred) Paint.Align.CENTER else Paint.Align.LEFT
+        val x = if (centred) slot.left + slot.maxWidth / 2 else slot.left
+        if (plate && shown.isNotEmpty()) {
+            val width = text.measureText(shown) + 20f
+            val left = if (centred) x - width / 2 else x - 10f
+            roundRect(
+                c, left, slot.cy - size / 2 - 4f, width, size + 8f, 10f,
+                Palette.background(slot.role, night),
+            )
+        }
+        text.color = Palette.text(slot.role, night)
+        c.drawText(shown, x, slot.cy - (text.ascent() + text.descent()) / 2, text)
+    }
+
+    private fun roundRect(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) {
+        fill.color = color
+        box.set(x, y, x + w, y + h)
+        c.drawRoundRect(box, r, r, fill)
+    }
+
+    private fun outline(
+        c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, width: Float,
+    ) {
+        stroke.color = color
+        stroke.strokeWidth = width
+        box.set(x, y, x + w, y + h)
+        c.drawRoundRect(box, r, r, stroke)
+    }
+
+    private fun iconOf(action: Action) = when (action) {
+        Action.Feed -> Icons.food
+        Action.Play -> Icons.play
+        Action.Light -> Icons.light
+        Action.Clean -> Icons.clean
+    }
+
+    private val starterSlots = listOf(TextSlot.Starter0, TextSlot.Starter1, TextSlot.Starter2)
+}

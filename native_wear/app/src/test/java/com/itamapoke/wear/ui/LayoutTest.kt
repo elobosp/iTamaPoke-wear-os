@@ -1,0 +1,87 @@
+package com.itamapoke.wear.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.hypot
+
+class LayoutTest {
+    @Test fun every_text_role_is_at_least_22_units() {
+        for (role in TextRole.values()) assertTrue("$role", Layout.textSize(role) >= 22f)
+    }
+
+    @Test fun titles_and_primary_labels_are_28_to_36() {
+        assertTrue(Layout.textSize(TextRole.Title) in 28f..36f)
+        assertTrue(Layout.textSize(TextRole.Status) in 28f..36f)
+    }
+
+    @Test fun hit_test_hits_each_button_center() {
+        assertEquals(Action.Feed, Layout.hitTest(140f, 390f))
+        assertEquals(Action.Play, Layout.hitTest(202f, 404f))
+        assertEquals(Action.Light, Layout.hitTest(264f, 404f))
+        assertEquals(Action.Clean, Layout.hitTest(326f, 390f))
+    }
+
+    @Test fun overlapping_hit_areas_go_to_the_nearest_button() {
+        assertEquals(Action.Play, Layout.hitTest(232f, 404f))
+        assertEquals(Action.Light, Layout.hitTest(234f, 404f))
+    }
+
+    @Test fun hit_test_misses_away_from_the_buttons() {
+        assertNull(Layout.hitTest(233f, 340f))
+        assertNull(Layout.hitTest(80f, 390f))
+        assertNull(Layout.hitTest(233f, 233f))
+    }
+
+    @Test fun hit_test_outside_screen_is_null() {
+        assertNull(Layout.hitTest(-10f, -10f))
+        assertNull(Layout.hitTest(500f, 390f))
+    }
+
+    @Test fun labels_stay_inside_the_round_safe_area() {
+        for (slot in TextSlot.values()) {
+            val half = Layout.textSize(slot.role) / 2
+            for (x in listOf(slot.left, slot.left + slot.maxWidth)) {
+                for (y in listOf(slot.cy - half, slot.cy + half)) {
+                    val d = hypot(x - 233f, y - 233f)
+                    assertTrue("$slot corner ($x,$y) is $d from the centre", d <= 233f)
+                }
+            }
+        }
+    }
+
+    @Test fun every_slot_holds_its_worst_case_at_the_minimum_size() {
+        // Monospace advance is 0.6 em; text shrinks down to 22 units to fit.
+        for (slot in TextSlot.values()) {
+            assertTrue("$slot", slot.maxWidth >= slot.minChars * 0.6f * Layout.minTextUnits)
+        }
+    }
+
+    @Test fun food_menu_columns() {
+        assertEquals(0, Layout.foodAt(110f, 300f))
+        assertEquals(1, Layout.foodAt(170f, 300f))
+        assertEquals(3, Layout.foodAt(365f, 352f))
+        assertNull(Layout.foodAt(100f, 300f))
+        assertNull(Layout.foodAt(200f, 360f))
+    }
+
+    @Test fun starter_rows() {
+        assertEquals(0, Layout.starterRowAt(233f, 150f))
+        assertEquals(1, Layout.starterRowAt(233f, 240f))
+        assertEquals(2, Layout.starterRowAt(233f, 364f))
+        assertNull(Layout.starterRowAt(233f, 200f))
+        assertNull(Layout.starterRowAt(40f, 150f))
+    }
+
+    @Test fun text_that_fits_is_left_alone_then_shrunk_then_cut() {
+        val measure = { s: String, size: Float -> s.length * 0.6f * size }
+        assertEquals("abc" to 34f, Layout.fitText("abc", 34f, 100f, measure))
+        val (text, size) = Layout.fitText("abcdefg", 34f, 120f, measure)
+        assertEquals("abcdefg", text)
+        assertTrue(size < 34f && size >= 22f && measure(text, size) <= 120f)
+        val (cut, min) = Layout.fitText("abcdefghijklmnop", 34f, 120f, measure)
+        assertEquals(22f, min, 0f)
+        assertTrue(cut.endsWith("…") && measure(cut, min) <= 120f)
+    }
+}

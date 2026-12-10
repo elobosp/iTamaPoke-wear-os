@@ -23,7 +23,7 @@ name: Build (browser)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, wearos]
     paths:
       - "browser_ver/**"
       - "upstream-expanded/**"
@@ -118,7 +118,15 @@ jobs:
       # no store listing to sign for -- LICENSE, personal use.
       - name: Build the APK
         working-directory: browser_ver/native/android
-        run: gradle assembleDebug --no-daemon --warning-mode=none
+        # Maven Central rate-limits shared runner IPs (HTTP 429) now and then;
+        # a plain retry after a pause gets through.
+        run: |
+          for attempt in 1 2 3; do
+            gradle assembleDebug --no-daemon --warning-mode=none && exit 0
+            echo "gradle failed (attempt $attempt/3), retrying in 60s" >&2
+            sleep 60
+          done
+          exit 1
 
       - name: Collect
         run: |
@@ -137,6 +145,10 @@ jobs:
 
   publish:
     needs: [web, android]
+    # Pages only deploys from main (the github-pages environment refuses
+    # other branches); on wearos the APK artifact from the android job is
+    # the deliverable.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -651,9 +651,25 @@ function drawCleanGame(now) {
 // rows, a countdown bar per question.
 // TPPet.mm's kTypeNames / TPTypeColor: deliberately English in every
 // language (upstream keeps them outside the string table), same colours.
-const TYPE_NAMES = ["", "NORMAL", "FIRE", "WATER", "ELEC", "GRASS", "ICE",
+const TYPE_NAMES_EN = ["", "NORMAL", "FIRE", "WATER", "ELEC", "GRASS", "ICE",
   "FIGHT", "POISON", "GROUND", "FLY", "PSY", "BUG", "ROCK", "GHOST",
   "DRAGON", "DARK", "STEEL", "FAIRY"];
+// This build only: Spanish when the game language is ES (slot 0), since the
+// chips are small and a Spanish reader gets nothing from FIRE/GRASS. ASCII
+// and abbreviated (VOLAD, PSIQ, FANTAS, SINIES) so they fit the bitmap font
+// and the chips; every other language stays English like upstream.
+const TYPE_NAMES_ES = ["", "NORMAL", "FUEGO", "AGUA", "ELEC", "PLANTA", "HIELO",
+  "LUCHA", "VENENO", "TIERRA", "VOLAD", "PSIQ", "BICHO", "ROCA", "FANTAS",
+  "DRAGON", "SINIES", "ACERO", "HADA"];
+// Indexed like an array by every caller (dex, battle, expedition, minigame),
+// so a Proxy swaps the table per language without touching those call sites.
+const TYPE_NAMES = new Proxy(TYPE_NAMES_EN, {
+  get(t, k) {
+    if (typeof k === "string" && /^\d+$/.test(k) && typeof fns !== "undefined" && fns &&
+        fns.language && fns.language() === 0) return TYPE_NAMES_ES[k];
+    return t[k];
+  },
+});
 const TYPE_COLORS_565 = [0x8C4D, 0x8C4D, 0xEA87, 0x4C98, 0xBCA1, 0x3C49, 0x5D99, 0xA2A5,
   0x8A73, 0xB447, 0x8D7F, 0xD28F, 0x7CC4, 0x9407, 0x6B33, 0x5A5F, 0x5ACB, 0xA534, 0xF3B7];
 function typeColor565(t) { return TYPE_COLORS_565[t] || 0x8C4D; }
@@ -1487,6 +1503,19 @@ loadSoundMode();
 refreshCryIndex();
 // The Pokédex thumbnail atlas, if thumbs.bin has been loaded.
 refreshThumbs();
+// Watch shell: pull in whatever `adb push` left in the app's files dir.
+// Lookups that ran before this finished cached "no sprite", so drop them the
+// same way the Load sprites… picker does.
+if (document.documentElement.classList.contains("watch")) {
+  importExternalMons().then(async (n) => {
+    if (n === 0) return;
+    spriteCache.clear();
+    spriteLoading.clear();
+    currentDex = 0;
+    loadingDex = -1;
+    await refreshThumbs();
+  }).catch((e) => console.warn("[extmons]", e));
+}
 
 createTPCore({
   onSfx(id) { playSfx(id); },

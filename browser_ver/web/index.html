@@ -16,6 +16,11 @@
      having the build visible is the difference between "the fix didn't
      work" and "this phone is still on the old build". -->
 <meta name="tp-build" content="__BUILD__">
+<script>
+// Wear OS shell (MainActivity) loads index.html?watch=1: round screen, no
+// room for chrome, nothing to pick files with. See extassets.js.
+if (/[?&]watch=1\b/.test(location.search)) document.documentElement.classList.add("watch");
+</script>
 <style>
   html, body { margin: 0; height: 100%; background: #10131a; overscroll-behavior: none; }
   /* Toolbar above the game, game centred in what's left, status under it --
@@ -55,6 +60,11 @@
   .tool:active { background: #262b3f; }
   .tool.danger { color: #e08a8a; }
   #spriteInput, #dexEntryInput, #cryInput, #saveInput { display: none; }
+  /* Watch: the canvas is the whole screen (the game's UI is already laid
+     out for the original round 466x466 board), no toolbar/status/build. */
+  html.watch body { padding: 0; gap: 0; }
+  html.watch #toolbar, html.watch #status, html.watch #build { display: none; }
+  html.watch canvas { width: 100vmin; height: 100vmin; }
 </style>
 </head>
 <body>
@@ -96,6 +106,7 @@ window.addEventListener("unhandledrejection", (e) => {
 <script src="minigames.js"></script>
 <script src="dexentry.js"></script>
 <script src="cry.js"></script>
+<script src="extassets.js"></script>
 <script src="dex.js"></script>
 <script src="battle.js"></script>
 <script src="card.js"></script>
@@ -121,7 +132,9 @@ window.addEventListener("unhandledrejection", (e) => {
   const stamped = id && !/^__.*__$/.test(id);
   document.getElementById("build").textContent = stamped ? `build ${id}` : "build: local";
 }
-if ("serviceWorker" in navigator) {
+// The watch shell serves every file itself (MainActivity's asset loader), so a
+// service worker adds nothing there -- and its fetches bypass that loader.
+if ("serviceWorker" in navigator && !document.documentElement.classList.contains("watch")) {
   // Was this launch already controlled by a worker? If not, this is a first
   // install and the reload below must not fire -- it used to, and threw
   // away whatever had been done in the seconds before the worker finished
