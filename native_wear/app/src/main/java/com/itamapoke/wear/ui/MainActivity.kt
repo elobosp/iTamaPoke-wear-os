@@ -6,7 +6,9 @@ import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.audio.Sound
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.core.CoreExtras
 import com.itamapoke.wear.game.Game
 import com.itamapoke.wear.game.NativeCore
 import com.itamapoke.wear.game.SaveStore
@@ -16,12 +18,16 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var game: Game
     private lateinit var mons: MonsDir
+    private lateinit var sound: Sound
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Asking for the external dir also creates it, which is where
         // `adb push Resources/mons` puts the player's files.
         mons = MonsDir(getExternalFilesDir(null) ?: filesDir)
+        sound = Sound(this)
+        // Before start(): loading can already raise a sound.
+        CoreExtras.setSfxListener { sound.play(it) }
         game = Game(SaveStore(filesDir), NativeCore)
         if (game.start(SystemClock.elapsedRealtime())) {
             Core.tp_set_language(coreLanguageFor(Locale.getDefault().language))
@@ -29,7 +35,7 @@ class MainActivity : ComponentActivity() {
         // One bezel click scrolls this far, so it moves the focus one slot.
         val clickPx = ViewConfiguration.get(this).scaledVerticalScrollFactor
         val focus = FocusRing(Action.values().size, clickPx)
-        setContent { PetScene(game, mons, focus) }
+        setContent { PetScene(game, mons, focus, sound::play) }
     }
 
     override fun onResume() {
@@ -39,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         game.pause(SystemClock.elapsedRealtime())
+        sound.release()
         super.onPause()
     }
 }

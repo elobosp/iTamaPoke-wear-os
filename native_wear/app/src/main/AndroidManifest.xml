@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions: the player's mons/ files are read from this app's own
-         external files dir, which needs none. -->
+    <!-- Vibration only: the player's mons/ files are read from this app's own
+         external files dir, which needs no permission. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.type.watch" />
 
     <application

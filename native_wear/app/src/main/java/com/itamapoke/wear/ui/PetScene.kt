@@ -33,7 +33,7 @@ private const val MENU_MS = 6_000L
 private const val SWIPE_UNITS = 80f
 
 @Composable
-fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
+fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     val renderer = remember(mons) { PetRenderer(mons) }
     val foodFocus = remember { FocusRing(4, focus.stepPx) }
     val starters = remember {
@@ -45,6 +45,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     val clicks = remember { ButtonClicks() }
 
     fun run(command: Command) {
+        soundFor(command, Core.tp_sleeping() != 0)?.let(sfx)
         when (command) {
             Command.None -> return
             Command.NextLanguage -> Core.tp_set_language((Core.tp_language() + 1) % LANGUAGE_CODES.size)
