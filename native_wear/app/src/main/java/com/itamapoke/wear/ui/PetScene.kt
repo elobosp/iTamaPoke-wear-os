@@ -3,6 +3,7 @@
 package com.itamapoke.wear.ui
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -10,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -35,7 +37,8 @@ private const val SWIPE_UNITS = 80f
 @Composable
 fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     val renderer = remember(mons) { PetRenderer(mons) }
-    val foodFocus = remember { FocusRing(4, focus.stepPx) }
+    val cursor = remember(focus) { BezelCursor(focus) }
+    val foodCursor = remember { BezelCursor(FocusRing(4, focus.stepPx)) }
     val pageTurner = remember { FocusRing(3, focus.stepPx) }
     var frameMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var menuUntil by remember { mutableLongStateOf(0L) }
@@ -52,6 +55,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             }
         }
     }
+    // Back goes up one level: out of the food menu before out of the app.
+    val menuOpen by remember { derivedStateOf { frameMs < menuUntil } }
+    BackHandler(enabled = menuOpen) { menuUntil = 0 }
+
     // The bezel only reports to a focused node.
     LaunchedEffect(Unit) { requester.requestFocus() }
 
@@ -68,7 +75,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                 game.saveNow(SystemClock.elapsedRealtime())
             }
             Command.OpenFeed -> {
-                foodFocus.reset()
+                foodCursor.ring.reset()
+                foodCursor.hide()
+                // Opened with the bezel: keep going with the bezel.
+                if (cursor.focused(frameMs) == Action.Feed.ordinal) foodCursor.show(frameMs)
                 menuUntil = frameMs + MENU_MS
             }
             Command.CloseMenu -> menuUntil = 0
@@ -97,8 +107,11 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                 val delta = it.verticalScrollPixels
                 when {
                     Core.tp_awaiting_starter() != 0 -> turnPage(pageTurner.onRotary(delta))
-                    frameMs < menuUntil -> foodFocus.onRotary(delta)
-                    else -> focus.onRotary(delta)
+                    frameMs < menuUntil -> {
+                        foodCursor.rotate(delta, frameMs)
+                        menuUntil = frameMs + MENU_MS  // still choosing
+                    }
+                    else -> cursor.rotate(delta, frameMs)
                 }
                 true
             }
@@ -118,6 +131,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                                 isEgg = Core.tp_is_egg() != 0,
                                 sleeping = Core.tp_sleeping() != 0,
                                 feedOpen = frameMs < menuUntil,
+                                focused = cursor.focused(frameMs)?.let { Action.values()[it] },
+                                focusedFood = foodCursor.focused(frameMs),
                             )
                         },
                     )
@@ -138,7 +153,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     ) {
         // Reading frameMs here is what makes each tick repaint.
         val now = frameMs
-        val ui = SceneUi(focus.index, now < menuUntil, foodFocus.index, page)
+        val ui = SceneUi(cursor.focused(now), now < menuUntil, foodCursor.focused(now), page)
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
             val canvas = it.nativeCanvas

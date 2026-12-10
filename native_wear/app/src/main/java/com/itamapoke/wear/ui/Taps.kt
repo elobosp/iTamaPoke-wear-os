@@ -16,13 +16,22 @@ sealed interface Command {
 }
 
 object Taps {
-    fun idle(x: Float, y: Float, isEgg: Boolean, sleeping: Boolean, feedOpen: Boolean): Command {
+    /** [focused] and [focusedFood] are what the bezel is showing, if anything. */
+    fun idle(
+        x: Float,
+        y: Float,
+        isEgg: Boolean,
+        sleeping: Boolean,
+        feedOpen: Boolean,
+        focused: Action? = null,
+        focusedFood: Int? = null,
+    ): Command {
         if (feedOpen) {
-            val food = Layout.foodAt(x, y) ?: return Command.CloseMenu
+            val food = Layout.foodAt(x, y) ?: focusedFood ?: return Command.CloseMenu
             return if (food == 3) Command.FeedCandy else Command.FeedBerry(food)
         }
         if (isEgg) return Command.TapEgg
-        Layout.hitTest(x, y)?.let { action ->
+        (Layout.hitTest(x, y) ?: focused)?.let { action ->
             if (sleeping && action != Action.Light) return Command.None
             return when (action) {
                 Action.Feed -> Command.OpenFeed

@@ -15,9 +15,10 @@ import com.itamapoke.wear.core.Core
 
 /** Screen state the core knows nothing about. */
 data class SceneUi(
-    val focus: Int,
+    /** What the bezel is pointing at; null while it is not in use. */
+    val focus: Int?,
     val feedOpen: Boolean,
-    val foodFocus: Int,
+    val foodFocus: Int?,
     val starterPage: Int,
 )
 
@@ -229,13 +230,14 @@ class PetRenderer(private val mons: MonsDir) {
         }
     }
 
-    private fun drawFeedMenu(c: Canvas, focus: Int) {
+    private fun drawFeedMenu(c: Canvas, focus: Int?) {
         val width = 4 * TP.foodColumn
         roundRect(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.white)
         outline(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.ink, 2f)
         (Icons.berries + Icons.candy).forEachIndexed { i, icon ->
             drawIcon(c, icon, TP.foodLeft + 9f + i * TP.foodColumn, TP.foodTop + 8f, 3f)
         }
+        if (focus == null) return
         outline(
             c, TP.foodLeft + focus * TP.foodColumn + 3f, TP.foodTop + 3f,
             TP.foodColumn - 6f, TP.foodHeight - 6f, 10f, Palette.ink, 5f,

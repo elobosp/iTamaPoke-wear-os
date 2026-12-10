@@ -39,6 +39,26 @@ class TapsTest {
         assertEquals(Command.None, idle(40f, 200f))
     }
 
+    // With the bezel's focus showing, a tap anywhere off the buttons confirms it.
+    @Test fun a_tap_off_the_buttons_confirms_the_focused_action() {
+        assertEquals(Command.Clean, Taps.idle(233f, 200f, false, false, false, focused = Action.Clean))
+        assertEquals(Command.OpenFeed, Taps.idle(40f, 150f, false, false, false, focused = Action.Feed))
+    }
+
+    @Test fun tapping_a_button_wins_over_the_focus() =
+        assertEquals(Command.ToggleLight, Taps.idle(264f, 404f, false, false, false, focused = Action.Clean))
+
+    @Test fun asleep_the_focus_cannot_do_what_a_tap_cannot() {
+        assertEquals(Command.None, Taps.idle(233f, 200f, false, true, false, focused = Action.Clean))
+        assertEquals(Command.ToggleLight, Taps.idle(233f, 200f, false, true, false, focused = Action.Light))
+    }
+
+    @Test fun in_the_food_menu_a_tap_off_it_eats_the_focused_food() {
+        assertEquals(Command.FeedBerry(1), Taps.idle(233f, 150f, false, false, true, focusedFood = 1))
+        assertEquals(Command.FeedCandy, Taps.idle(233f, 150f, false, false, true, focusedFood = 3))
+        assertEquals(Command.FeedBerry(0), Taps.idle(110f, 300f, false, false, true, focusedFood = 3))
+    }
+
     @Test fun starter_rows_choose_the_slot_on_the_current_page() {
         assertEquals(Command.ChooseStarter(0), Taps.starter(233f, 150f, page = 0, count = 9))
         assertEquals(Command.ChooseStarter(7), Taps.starter(233f, 240f, page = 2, count = 9))
