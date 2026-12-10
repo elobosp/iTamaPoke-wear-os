@@ -13,6 +13,12 @@ private val RENAME = listOf(
     "RENOMBRAR", "RENAME", "RENOMMER", "UMBENENNEN", "RINOMINA", "RENOMEAR", "이름 변경", "RENAME",
 )
 
+private val HELP = listOf(
+    "AYUDA", "HELP", "AIDE", "HILFE", "AIUTO", "AJUDA", "도움말", "HELP",
+)
+
+fun helpLabel(language: Int) = HELP.getOrElse(language) { HELP[1] }
+
 fun settingsLabel(language: Int) = SETTINGS.getOrElse(language) { SETTINGS[1] }
 
 fun renameLabel(language: Int) = RENAME.getOrElse(language) { RENAME[1] }

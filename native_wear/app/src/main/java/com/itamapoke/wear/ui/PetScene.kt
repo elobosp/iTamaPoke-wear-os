@@ -55,6 +55,7 @@ import com.itamapoke.wear.panel.Panels
 import com.itamapoke.wear.panel.Screen
 import com.itamapoke.wear.panel.panelContent
 import com.itamapoke.wear.panel.typedNickname
+import com.itamapoke.wear.tutorial.Tutorial
 import java.util.Calendar
 import kotlin.random.Random
 import kotlinx.coroutines.withTimeoutOrNull
@@ -96,6 +97,14 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
         )
     }
     val view = LocalView.current
+    val tutorial = remember {
+        val prefs = view.context.getSharedPreferences("settings", 0)
+        Tutorial(
+            seen = { prefs.getBoolean("tutorial", false) },
+            markSeen = { prefs.edit().putBoolean("tutorial", true).apply() },
+            stepPx = focus.stepPx,
+        ).apply { startIfUnseen() }
+    }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -208,6 +217,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
             runCatching { askName.launch(intent) }.onFailure { deny() }
         }
 
+        override fun help() {
+            sfx(TAP)
+            panels.close()
+            listVisible = false
+            tutorial.show()
+        }
+
         override fun soundMode() = sound.mode
 
         override fun cycleSound() {
@@ -293,6 +309,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
             Command.OpenSettings -> openPanel(Screen.Settings)
             Command.OpenExpedition -> openPanel(Screen.Expedition)
             Command.PressPanel -> pressPanel()
+            Command.NextTip -> tutorial.next()
             Command.PressBattle -> encounter.press(SystemClock.elapsedRealtime())
             Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
             Command.PressDex -> if (pokedex.isOpen) pokedex.press()?.let { playCry(it) }
@@ -335,7 +352,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                 arcade.tick(now, now - frameMs)?.let(sfx)
                 cta = currentCta()
                 // A wild creature only turns up on an idle pet that could fight.
-                val ready = !arcade.open && !pokedex.isOpen && !panels.isOpen && dialog == null && cta == null && !busy() &&
+                val ready = !tutorial.open && !arcade.open && !pokedex.isOpen && !panels.isOpen && dialog == null && cta == null && !busy() &&
                     now >= menuUntil && Core.tp_awaiting_starter() == 0 &&
                     Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0
                 Core.tp_battle_check_wild(if (ready) 1 else 0)
@@ -374,6 +391,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
     // no click: the button confirms, twice in a menu goes back. Leaving is
     // the upper (Home) button.
     BackHandler {
+        // On a tutorial page a press goes on and two leave it.
+        if (tutorial.open) {
+            clicks.press(SystemClock.elapsedRealtime(), true, Command.NextTip)?.let {
+                tutorial.skip()
+            }
+            return@BackHandler
+        }
         val starting = Core.tp_awaiting_starter() != 0
         if (!starting && busy()) return@BackHandler
         if (swallowed(SystemClock.elapsedRealtime())) {
@@ -467,6 +491,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                 val delta = it.verticalScrollPixels
                 clicks.cancel()
                 when {
+                    tutorial.open -> tutorial.rotate(delta)
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
                     pokedex.isOpen -> {
                         cry.stop()
@@ -497,7 +522,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                     onPress = { at ->
                         held = false
                         val p = units(at)
-                        if (Core.tp_awaiting_starter() == 0 && !arcade.open && !pokedex.isOpen &&
+                        if (!tutorial.open && Core.tp_awaiting_starter() == 0 && !arcade.open && !pokedex.isOpen &&
                             !panels.isOpen && encounter.step == null &&
                             tapCommand(p.x, p.y) == Command.Caress &&
                             withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
@@ -512,7 +537,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                             val p = units(at)
                             val now = SystemClock.elapsedRealtime()
                             val shown = pokedex.detail
-                            if (shown != null) {
+                            if (tutorial.open) {
+                                tutorial.next()
+                            } else if (shown != null) {
                                 when {
                                     DexLayout.onBack(p.y) -> {
                                         cry.stop()
@@ -544,7 +571,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                         val units = dragged / (size.width / TP.screen)
                         if (kotlin.math.abs(units) <= SWIPE_UNITS) return@detectHorizontalDragGestures
                         val step = if (units < 0) 1 else -1
-                        if (Core.tp_awaiting_starter() != 0) {
+                        if (tutorial.open) {
+                            tutorial.turn(step)
+                        } else if (Core.tp_awaiting_starter() != 0) {
                             starters.showPage(
                                 Taps.page(starters.page, step, Core.tp_starter_count()),
                             )
@@ -568,7 +597,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                     onDragStart = { dragged = 0f },
                     onDragEnd = {
                         val units = dragged / (size.height / TP.screen)
-                        val free = Core.tp_awaiting_starter() == 0 && !arcade.open &&
+                        val free = !tutorial.open && Core.tp_awaiting_starter() == 0 && !arcade.open &&
                             !pokedex.isOpen && !panels.isOpen && encounter.step == null &&
                             dialog == null && !busy() && frameMs >= menuUntil
                         if (!free || kotlin.math.abs(units) <= SWIPE_UNITS) {
@@ -604,7 +633,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
             behaviour.pose, bath, cta, dialog, dialogFocus.index, arcade.takeIf { it.open },
             encounter, pokedex.detail, pokedex.page,
-            pokedex.detail?.let { cry.progress(it) }, onName(),
+            pokedex.detail?.let { cry.progress(it) }, onName(), tutorial.page,
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {

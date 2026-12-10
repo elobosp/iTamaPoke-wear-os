@@ -40,6 +40,9 @@ interface PanelActions {
     fun soundMode(): SoundMode
     fun cycleSound()
     fun cycleLanguage()
+
+    /** Shows the gesture tutorial again. */
+    fun help()
 }
 
 private const val SFX_TAP = 0
@@ -323,5 +326,6 @@ private fun settings(ui: PanelActions) = PanelContent(
             LANGUAGE_CODES.getOrElse(Core.tp_language()) { "?" },
             Tone.Neutral,
         ) { ui.cycleLanguage() },
+        Row(helpLabel(Core.tp_language()), tone = Tone.Neutral) { ui.help() },
     ),
 )

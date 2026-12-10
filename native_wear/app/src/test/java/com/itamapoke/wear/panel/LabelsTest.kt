@@ -17,4 +17,10 @@ class LabelsTest {
         assertEquals("SETTINGS", settingsLabel(42))
         assertEquals("RENAME", renameLabel(-1))
     }
+
+    @Test fun help_is_named_in_each_language() {
+        assertEquals("AYUDA", helpLabel(0))
+        assertEquals("HELP", helpLabel(1))
+        assertEquals("HELP", helpLabel(99))
+    }
 }
