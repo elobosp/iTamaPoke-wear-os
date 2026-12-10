@@ -53,13 +53,13 @@ private val CONTENT = listOf(
 
 // In Download's order: not asked, waiting, running, done, failed.
 private val DOWNLOAD = listOf(
-    listOf("DESCARGAR", "ESPERA CARGADOR Y WI-FI", "BAJANDO", "COMPLETO", "FALLÓ: REINTENTAR"),
-    listOf("DOWNLOAD", "NEEDS CHARGER AND WI-FI", "LOADING", "COMPLETE", "FAILED: RETRY"),
-    listOf("TÉLÉCHARGER", "ATTEND CHARGEUR ET WI-FI", "EN COURS", "COMPLET", "ÉCHEC : RÉESSAYER"),
-    listOf("LADEN", "WARTET AUF STROM UND WLAN", "LÄDT", "FERTIG", "FEHLER: NOCHMAL"),
-    listOf("SCARICA", "ATTENDE RICARICA E WI-FI", "SCARICO", "COMPLETO", "ERRORE: RIPROVA"),
-    listOf("BAIXAR", "AGUARDA CARGA E WI-FI", "BAIXANDO", "COMPLETO", "FALHOU: REPETIR"),
-    listOf("다운로드", "충전기와 와이파이 대기", "받는 중", "완료", "실패: 다시 시도"),
+    listOf("DESCARGAR", "ESPERA BATERÍA Y WI-FI", "BAJANDO", "COMPLETO", "FALLÓ: REINTENTAR"),
+    listOf("DOWNLOAD", "NEEDS BATTERY AND WI-FI", "LOADING", "COMPLETE", "FAILED: RETRY"),
+    listOf("TÉLÉCHARGER", "ATTEND BATTERIE ET WI-FI", "EN COURS", "COMPLET", "ÉCHEC : RÉESSAYER"),
+    listOf("LADEN", "WARTET AUF AKKU UND WLAN", "LÄDT", "FERTIG", "FEHLER: NOCHMAL"),
+    listOf("SCARICA", "ATTENDE BATTERIA E WI-FI", "SCARICO", "COMPLETO", "ERRORE: RIPROVA"),
+    listOf("BAIXAR", "AGUARDA BATERIA E WI-FI", "BAIXANDO", "COMPLETO", "FALHOU: REPETIR"),
+    listOf("다운로드", "배터리와 와이파이 대기", "받는 중", "완료", "실패: 다시 시도"),
 )
 
 fun contentTitle(language: Int) = CONTENT.getOrElse(language) { CONTENT[1] }

@@ -28,9 +28,13 @@ private const val SAVE_EVERY = 25  // species between writes of the texts
 
 private const val TRIES = 5      // failed runs before saying so
 
+private const val ENOUGH = 50    // percent of battery to work unplugged
+
+fun powered(charging: Boolean, level: Int): Boolean = charging || level >= ENOUGH
+
 enum class Verdict { Done, Wait, Again, GiveUp }
 
-/** What a run that ended leaves to do. Losing the charger or the network
+/** What a run that ended leaves to do. Losing the power or the network
  *  [blocked] it; that is not one of its [failures]. */
 fun verdict(complete: Boolean, blocked: Boolean, failures: Int): Verdict = when {
     complete -> Verdict.Done

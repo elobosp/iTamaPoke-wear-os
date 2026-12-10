@@ -1,4 +1,4 @@
-// Runs Content on the watch, only while charging and on an unmetered network.
+// Runs Content on the watch, on an unmetered network and with enough power.
 // Started with the app in front it runs in the foreground; otherwise the system
 // gives it ten minutes at a time, and it carries on in the next.
 package com.itamapoke.wear.download
@@ -50,6 +50,7 @@ class ContentWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (blocked()) return Result.retry()
         // Asking from behind is refused, and WorkManager 2.9 then ignores
         // the constraints of the work for as long as it runs.
         if (inFront()) runCatching { setForeground(foreground()) }
@@ -85,7 +86,9 @@ class ContentWorker(context: Context, params: WorkerParameters) :
     private fun blocked(): Boolean {
         val battery = applicationContext.getSystemService(BatteryManager::class.java)
         val network = applicationContext.getSystemService(ConnectivityManager::class.java)
-        return !battery.isCharging || network.activeNetwork == null || network.isActiveNetworkMetered
+        val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return !powered(battery.isCharging, level) ||
+            network.activeNetwork == null || network.isActiveNetworkMetered
     }
 
     private fun foreground(): ForegroundInfo {
@@ -146,11 +149,10 @@ class ContentWorker(context: Context, params: WorkerParameters) :
             val request = OneTimeWorkRequestBuilder<ContentWorker>()
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiresCharging(true)
                         .setRequiredNetworkType(NetworkType.UNMETERED)
                         .build(),
                 )
-                // Short: a retry is mostly the charger coming back.
+                // Short: a retry is mostly the power coming back.
                 .setBackoffCriteria(
                     BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS,
                 )
