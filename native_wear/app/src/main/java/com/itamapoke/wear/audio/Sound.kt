@@ -15,10 +15,19 @@ class Sound(context: Context) {
     private val vibrator = context.applicationContext.getSystemService(Vibrator::class.java)
     private val cache = HashMap<Int, ShortArray>()
     private val playing = ArrayDeque<AudioTrack>()
+    private val prefs = context.applicationContext.getSharedPreferences("settings", 0)
+
+    var mode = SoundMode.of(prefs.getInt("sound", SoundMode.Full.ordinal))
+        set(value) {
+            field = value
+            prefs.edit().putInt("sound", value.ordinal).apply()
+        }
 
     fun play(id: Int) {
+        if (!mode.buzzes) return
         val samples = cache[id] ?: Synth.render(id)?.also { cache[id] = it } ?: return
         vibrator?.vibrate(VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+        if (!mode.sounds) return
         // A watch with no free audio output is no reason to crash the game.
         runCatching { start(samples) }
     }

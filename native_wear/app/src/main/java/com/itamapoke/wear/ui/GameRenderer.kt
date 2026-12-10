@@ -13,6 +13,7 @@ import com.itamapoke.wear.games.CleanGame
 import com.itamapoke.wear.games.GameKind
 import com.itamapoke.wear.games.MemoGame
 import com.itamapoke.wear.games.MiniGame
+import com.itamapoke.wear.games.SackGame
 import com.itamapoke.wear.games.QUESTION_MS
 import com.itamapoke.wear.games.TypeGame
 
@@ -27,6 +28,7 @@ internal fun PetRenderer.drawArcade(c: Canvas, nowMs: Long, hour: Int, arcade: A
         is MemoGame -> drawMemo(c, game, nowMs, night, arcade.focusedPad)
         is CleanGame -> drawClean(c, game, nowMs, night)
         is TypeGame -> drawType(c, game, nowMs, night, arcade.focusedRow)
+        is SackGame -> drawSack(c, game, nowMs, night)
         else -> Unit
     }
 }
@@ -34,13 +36,14 @@ internal fun PetRenderer.drawArcade(c: Canvas, nowMs: Long, hour: Int, arcade: A
 private fun PetRenderer.drawGameMenu(c: Canvas, focus: Int) {
     c.drawColor(Palette.bgDay)
     write(c, TextSlot.MenuTitle, Core.tp_play_title())
-    for (kind in GameKind.values()) {
+    for (kind in GameKind.menu) {
         val (tone, slot) = when (kind) {
             GameKind.Ball -> Tone.Danger to TextSlot.TileBall
             GameKind.Catch -> Tone.Warn to TextSlot.TileCatch
             GameKind.Memo -> Tone.Blue to TextSlot.TileMemo
             GameKind.Clean -> Tone.Ok to TextSlot.TileClean
             GameKind.Type -> Tone.Pink to TextSlot.TileType
+            GameKind.Sack -> continue
         }
         roundRect(c, kind.left, kind.top, kind.width, kind.height, 14f, tone.fill)
         outline(c, kind.left, kind.top, kind.width, kind.height, 14f, Palette.ink, 2f)
@@ -57,6 +60,7 @@ private fun label(kind: GameKind): String = when (kind) {
     GameKind.Memo -> Core.tp_memo_record_label()
     GameKind.Clean -> Core.tp_clean_record_label()
     GameKind.Type -> Core.tp_type_record_label()
+    GameKind.Sack -> Core.tp_train_button_text()
 }
 
 private fun record(kind: GameKind): Int = when (kind) {
@@ -65,15 +69,18 @@ private fun record(kind: GameKind): Int = when (kind) {
     GameKind.Memo -> Core.tp_memo_high()
     GameKind.Clean -> Core.tp_clean_high()
     GameKind.Type -> Core.tp_type_high()
+    GameKind.Sack -> Core.tp_strength_high()
 }
 
 private fun PetRenderer.drawResult(c: Canvas, kind: GameKind, game: MiniGame, night: Boolean) {
     val outcome = game.outcome ?: return
-    write(c, TextSlot.ResultScore, Core.tp_score_line(game.score), night, plate = true)
+    val total = if (kind == GameKind.Sack) Core.tp_hits_line() else Core.tp_score_line(game.score)
+    write(c, TextSlot.ResultScore, total, night, plate = true)
     val gain = when (kind) {
         GameKind.Memo -> Core.tp_def_gain_line(outcome.gain)
         GameKind.Clean -> Core.tp_hyg_gain_line(outcome.gain)
         GameKind.Type -> Core.tp_atk_gain_line(outcome.gain)
+        GameKind.Sack -> Core.tp_strength_gain_line()
         else -> null
     }
     if (gain != null) write(c, TextSlot.ResultGain, gain, night, plate = true)
@@ -218,6 +225,29 @@ private fun PetRenderer.drawType(c: Canvas, g: TypeGame, nowMs: Long, night: Boo
     drawTimeBar(c, 394f, g.until - nowMs, QUESTION_MS)
 }
 
+private fun PetRenderer.drawSack(c: Canvas, g: SackGame, nowMs: Long, night: Boolean) {
+    header(c, Core.tp_train_button_text(), Core.tp_strength_high(), night)
+    val ink = if (night) Palette.inkNight else Palette.ink
+    // The bag swings from the hit and settles.
+    val since = nowMs - g.hitAt
+    val swing = if (g.hitAt != 0L && since < 300) {
+        (22f * (1f - since / 300f) * kotlin.math.sin(since * 0.05)).toFloat()
+    } else {
+        0f
+    }
+    val x = TP.cx + swing
+    fill.color = ink
+    c.drawRect(x - 4, 108f, x + 4, 138f, fill)
+    roundRect(c, x - 42, 134f, 84f, 130f, 26f, BAG)
+    roundRect(c, x - 42, 134f, 84f, 22f, 11f, BAG_BAND)
+    fill.color = BAG_BAND
+    c.drawRect(x - 42, 196f, x + 42, 202f, fill)
+    outline(c, x - 42, 134f, 84f, 130f, 26f, ink, 2f)
+    write(c, TextSlot.SackCount, "${g.score}", night, plate = true)
+    write(c, TextSlot.SackHint, Core.tp_hit_fast_text(), night, plate = true)
+    drawTimeBar(c, 362f, g.msLeft, 10_000L)
+}
+
 /** [a] moved [num]/[den] of the way to [b]. */
 internal fun mix(a: Int, b: Int, num: Int, den: Int): Int {
     fun channel(shift: Int): Int {
@@ -228,6 +258,8 @@ internal fun mix(a: Int, b: Int, num: Int, den: Int): Int {
     return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
 }
 
+private val BAG = 0xFFB53A3A.toInt()
+private val BAG_BAND = 0xFF7E2828.toInt()
 private val HIT = 0xFFFFE79F.toInt()
 private val PAD_BLUE = rgb565ToArgb(0x4C98)
 private val DIRT = 0xFF8A6645.toInt()

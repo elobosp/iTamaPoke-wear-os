@@ -80,15 +80,15 @@ class TapsTest {
         assertEquals(0, Taps.page(0, +1, 0))
     }
 
-    @Test fun the_name_opens_the_pokedex() {
-        assertEquals(Command.OpenDex, idle(233f, 66f))
-        assertEquals(Command.OpenDex, idle(233f, 66f, sleeping = true))
+    @Test fun the_name_opens_the_menu() {
+        assertEquals(Command.OpenMenu, idle(233f, 66f))
+        assertEquals(Command.OpenMenu, idle(233f, 66f, sleeping = true))
         assertEquals(Command.TapEgg, idle(233f, 66f, egg = true))
     }
 
     @Test fun the_button_opens_it_when_the_ring_is_on_the_name() {
         assertEquals(
-            Command.OpenDex,
+            Command.OpenMenu,
             Taps.confirm(false, false, false, null, 0, menuFocused = true),
         )
         // Asleep the button only wakes.
@@ -96,5 +96,14 @@ class TapsTest {
             Command.ToggleLight,
             Taps.confirm(false, true, false, null, 0, menuFocused = true),
         )
+    }
+
+    @Test fun the_expedition_chip_opens_the_expedition_only_while_it_shows() {
+        assertEquals(
+            Command.OpenExpedition,
+            Taps.idle(90f, 152f, false, false, false, expedition = true),
+        )
+        assertEquals(Command.Caress, Taps.idle(140f, 152f, false, false, false))
+        assertEquals(Command.None, Taps.idle(90f, 152f, false, false, false))
     }
 }

@@ -136,6 +136,7 @@ class PetRenderer(internal val mons: MonsDir) {
         }
 
         drawStreak(c, night)
+        drawExpeditionChip(c)
         drawPet(c, ui.pose, petSprite(), species, night)
         drawBath(c, nowMs, ui.bath)
         if (Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, ui.pose.x + 50f, 114f, 2f)
@@ -193,6 +194,20 @@ class PetRenderer(internal val mons: MonsDir) {
         flame(18f, 9f, Palette.barBad)
         flame(26f, 5f, Palette.barWarn)
         write(c, TextSlot.Streak, days.toString(), night, centred = false, plate = true)
+    }
+
+    private fun drawExpeditionChip(c: Canvas) {
+        val tone = when (Core.tp_expedition_hud_state()) {
+            1 -> Tone.Blue
+            2 -> Tone.Ok
+            3 -> Tone.Warn
+            else -> return
+        }
+        roundRect(
+            c, Layout.expeditionLeft, Layout.expeditionTop,
+            Layout.expeditionWidth, Layout.expeditionHeight, 10f, tone.fill,
+        )
+        write(c, TextSlot.ExpHud, Core.tp_expedition_hud_label(), color = tone.text)
     }
 
     /** A new medal or a streak milestone, for as long as the core says. */

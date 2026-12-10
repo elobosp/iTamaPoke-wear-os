@@ -115,4 +115,34 @@ class ArcadeTest {
         // Nobody has touched it for longer than a running game waits.
         assertTrue(arcade.awake(31_000))
     }
+
+    @Test fun the_sack_counts_hits_for_ten_seconds() {
+        var reported = -1
+        val arcade = Arcade(Random(1), { _, _ -> 100 }, { kind, score ->
+            assertEquals(GameKind.Sack, kind)
+            reported = score
+            Outcome(newHigh = true, gain = 3)
+        }, 40f)
+        arcade.startSack(0)
+        arcade.tap(233f, 200f, 100)
+        arcade.tap(100f, 300f, 200)
+        arcade.tick(9_999, 50)
+        assertFalse(arcade.game!!.over)
+        arcade.tick(10_000, 50)
+        assertTrue(arcade.game!!.over)
+        assertEquals(2, reported)
+        arcade.tap(233f, 200f, 10_100)  // the result card closes
+        assertFalse(arcade.open)
+    }
+
+    @Test fun the_sack_is_not_a_tile_of_the_play_menu() {
+        assertFalse(GameKind.Sack in GameKind.menu)
+    }
+
+    @Test fun backing_out_of_the_sack_leaves_the_games() {
+        arcade.startSack(0)
+        arcade.back()
+        assertFalse(arcade.open)
+        assertTrue(reported.isEmpty())
+    }
 }

@@ -108,6 +108,9 @@ enum class TextSlot(
     Row0(103f, 232f, 260f, TextRole.ButtonLabel, 7),
     Row1(103f, 292f, 260f, TextRole.ButtonLabel, 7),
     Row2(103f, 352f, 260f, TextRole.ButtonLabel, 7),
+    SackCount(163f, 296f, 140f, TextRole.Title, 4),
+    SackHint(63f, 334f, 340f, TextRole.Value, 18),
+    ExpHud(40f, 152f, 106f, TextRole.ButtonLabel, 8),
     ResultScore(83f, 170f, 300f, TextRole.Title, 14),
     ResultGain(83f, 222f, 300f, TextRole.Status, 14),
     ResultRecord(83f, 272f, 300f, TextRole.Value, 20),
@@ -174,7 +177,16 @@ object Layout {
             inside(x, y, TP.farLeft, TP.farTop, TP.farWidth, TP.farHeight)
         }
 
-    /** The creature's name, which opens the Pokedex. */
+    const val expeditionLeft = 36f
+    const val expeditionTop = 134f
+    const val expeditionWidth = 114f
+    const val expeditionHeight = 36f
+
+    /** The chip that says how the expedition goes. */
+    fun onExpedition(x: Float, y: Float): Boolean =
+        inside(x, y, expeditionLeft, expeditionTop, expeditionWidth, expeditionHeight)
+
+    /** The creature's name, which opens the menu. */
     fun onName(x: Float, y: Float): Boolean = inside(x, y, TP.cx - 140, 44f, 280f, 44f)
 
     fun answerTop(index: Int): Float = TP.answerTop + index * (TP.answerHeight + TP.answerGap)

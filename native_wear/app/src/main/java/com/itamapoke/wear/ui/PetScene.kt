@@ -2,14 +2,19 @@
 // commands. What it looks like is PetRenderer's job.
 package com.itamapoke.wear.ui
 
+import android.app.Activity
+import android.app.RemoteInput
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -29,8 +34,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalView
+import androidx.wear.input.RemoteInputIntentHelper
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.audio.CryPlayer
+import com.itamapoke.wear.audio.Sound
 import com.itamapoke.wear.battle.BattleStep
 import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.battle.NativeBattle
@@ -40,6 +47,11 @@ import com.itamapoke.wear.game.Game
 import com.itamapoke.wear.games.Arcade
 import com.itamapoke.wear.games.GameKind
 import com.itamapoke.wear.games.Outcome
+import com.itamapoke.wear.panel.PanelActions
+import com.itamapoke.wear.panel.Panels
+import com.itamapoke.wear.panel.Screen
+import com.itamapoke.wear.panel.panelContent
+import com.itamapoke.wear.panel.trimName
 import java.util.Calendar
 import kotlin.random.Random
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,9 +62,13 @@ private const val SWIPE_UNITS = 80f
 private const val RELEASE_MS = 10_000L  // an unanswered release question closes
 private const val HOLD_MS = 3_000L
 private const val DENY = 7
+private const val TAP = 0
+private const val MENU_SFX = 18
+private const val NAME_KEY = "name"
 
 @Composable
-fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cry: CryPlayer) {
+fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: CryPlayer) {
+    val sfx: (Int) -> Unit = sound::play
     val renderer = remember(mons) { PetRenderer(mons) }
     val foodFocus = remember { FocusRing(4, focus.stepPx) }
     val starters = remember {
@@ -86,6 +102,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
         )
     }
     val encounter = remember { Encounter(NativeBattle, focus.stepPx) }
+    val panels = remember { Panels(focus.stepPx) }
+    // The games and the battle are not observable: the frame loop says when
+    // the list is on top, so composition notices when they end.
+    var listVisible by remember { mutableStateOf(false) }
 
     /** An animation owns the screen and nothing can be pressed. */
     fun busy() = Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0
@@ -105,8 +125,91 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
     fun onName() = focus.index == focus.count - 1
 
     fun playCry(dex: Int) {
-        mons.cry(dex)?.let { cry.toggle(dex, it) }
+        if (sound.mode.sounds) mons.cry(dex)?.let { cry.toggle(dex, it) }
     }
+
+    fun openPanel(screen: Screen) {
+        menuUntil = 0
+        Core.tp_box_invalidate()
+        panels.open(screen)
+    }
+
+    val askName = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val typed = result.data?.let { RemoteInput.getResultsFromIntent(it) }
+            ?.getCharSequence(NAME_KEY)
+        if (result.resultCode == Activity.RESULT_OK && typed != null) {
+            Core.tp_rename(trimName(typed.toString(), Core.tp_nick_capacity()))
+            game.saveNow(SystemClock.elapsedRealtime())
+            panels.touch()
+        }
+        requester.requestFocus()  // the bezel, back from the keyboard
+    }
+
+    val actions = object : PanelActions {
+        override fun push(screen: Screen) {
+            sfx(TAP)
+            Core.tp_box_invalidate()
+            panels.push(screen)
+        }
+
+        override fun back() = panels.back()
+
+        override fun changed(effect: Int) {
+            sfx(effect)
+            game.saveNow(SystemClock.elapsedRealtime())
+            panels.touch()
+        }
+
+        override fun deny() = sfx(DENY)
+
+        override fun openDex() {
+            sfx(TAP)
+            pokedex.open()
+        }
+
+        override fun fight() {
+            Core.tp_battle_start()
+            encounter.sync(SystemClock.elapsedRealtime())
+        }
+
+        override fun train() {
+            sfx(TAP)
+            arcade.startSack(SystemClock.elapsedRealtime())
+        }
+
+        override fun rename() {
+            val field = RemoteInput.Builder(NAME_KEY).setLabel(Core.tp_name_label()).build()
+            val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+            RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(field))
+            // A watch without a text input screen is no reason to crash.
+            runCatching { askName.launch(intent) }.onFailure { deny() }
+        }
+
+        override fun soundMode() = sound.mode
+
+        override fun cycleSound() {
+            sound.mode = sound.mode.next()
+            if (!sound.mode.sounds) cry.stop()
+            sfx(MENU_SFX)  // the new setting, felt or heard
+            panels.touch()
+        }
+
+        override fun cycleLanguage() {
+            Core.tp_set_language((Core.tp_language() + 1) % LANGUAGE_CODES.size)
+            changed(TAP)
+        }
+    }
+
+    fun content() = panels.screen?.let { panelContent(it, actions) }
+
+    fun pressPanel(index: Int = panels.selected) {
+        content()?.rows?.getOrNull(index)?.act?.invoke()
+    }
+
+    /** Whether the list is what the player is looking at. */
+    fun listShown() = panels.isOpen && !pokedex.isOpen && !arcade.open && !encounter.fighting
 
     fun decide(accept: Boolean) {
         val asked = dialog ?: return
@@ -161,6 +264,11 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                 menuUntil = 0
                 pokedex.open()
             }
+            Command.OpenMenu -> openPanel(Screen.Menu)
+            Command.OpenCard -> openPanel(Screen.Card)
+            Command.OpenSettings -> openPanel(Screen.Settings)
+            Command.OpenExpedition -> openPanel(Screen.Expedition)
+            Command.PressPanel -> pressPanel()
             Command.PressBattle -> encounter.press(SystemClock.elapsedRealtime())
             Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
             Command.PressDex -> if (pokedex.isOpen) pokedex.press()?.let { playCry(it) }
@@ -195,11 +303,15 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                 if (Core.tp_awaiting_starter() == 0 && busy()) {
                     menuUntil = 0
                     dialog = null
+                    panels.close()
                 }
+                listVisible = listShown()
+                // Clocks and bars on a list screen move on their own.
+                if (panels.isOpen && now / 1_000 != frameMs / 1_000) panels.touch()
                 arcade.tick(now, now - frameMs)?.let(sfx)
                 cta = currentCta()
                 // A wild creature only turns up on an idle pet that could fight.
-                val ready = !arcade.open && !pokedex.isOpen && dialog == null && cta == null && !busy() &&
+                val ready = !arcade.open && !pokedex.isOpen && !panels.isOpen && dialog == null && cta == null && !busy() &&
                     now >= menuUntil && Core.tp_awaiting_starter() == 0 &&
                     Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0
                 Core.tp_battle_check_wild(if (ready) 1 else 0)
@@ -228,6 +340,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                         it != Command.CloseMenu -> run(it)
                         arcade.open -> arcade.back()
                         encounter.fighting -> encounter.back()
+                        pokedex.isOpen -> pokedex.back()
+                        panels.isOpen -> panels.back()
                         else -> run(it)
                     }
                 }
@@ -248,6 +362,12 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
             clicks.press(SystemClock.elapsedRealtime(), true, Command.PressDex)?.let {
                 cry.stop()
                 pokedex.back()
+            }
+            return@BackHandler
+        }
+        if (listShown()) {
+            clicks.press(SystemClock.elapsedRealtime(), true, Command.PressPanel)?.let {
+                panels.back()
             }
             return@BackHandler
         }
@@ -312,6 +432,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
             sleeping = Core.tp_sleeping() != 0,
             feedOpen = frameMs < menuUntil,
             cta = cta,
+            expedition = Core.tp_expedition_hud_state() != 0,
         )
     }
 
@@ -330,6 +451,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                     }
                     arcade.open -> arcade.rotate(delta)
                     encounter.step != null -> encounter.rotate(delta)
+                    panels.isOpen -> panels.rotate(delta)
                     dialog != null -> dialogFocus.onRotary(delta)
                     frameMs < menuUntil -> {
                         foodFocus.onRotary(delta)
@@ -353,7 +475,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                         held = false
                         val p = units(at)
                         if (Core.tp_awaiting_starter() == 0 && !arcade.open && !pokedex.isOpen &&
-                            encounter.step == null &&
+                            !panels.isOpen && encounter.step == null &&
                             tapCommand(p.x, p.y) == Command.Caress &&
                             withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
                         ) {
@@ -406,11 +528,33 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
                         } else if (pokedex.detail != null) {
                             cry.stop()
                             pokedex.showPage(pokedex.page + step)
-                        } else if (!arcade.open && !pokedex.isOpen && encounter.step == null &&
+                        } else if (!arcade.open && !pokedex.isOpen && !panels.isOpen &&
+                            encounter.step == null &&
                             dialog == null && !busy() && Core.tp_is_egg() == 0 &&
                             frameMs >= menuUntil
                         ) {
                             run(Command.OpenDex)  // the web build's sideways swipe
+                        }
+                    },
+                ) { _, amount -> dragged += amount }
+            }
+            // Up for the card, down for the settings, as the web build.
+            .pointerInput(game) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        val units = dragged / (size.height / TP.screen)
+                        val free = Core.tp_awaiting_starter() == 0 && !arcade.open &&
+                            !pokedex.isOpen && !panels.isOpen && encounter.step == null &&
+                            dialog == null && !busy() && frameMs >= menuUntil
+                        if (!free || kotlin.math.abs(units) <= SWIPE_UNITS) {
+                            return@detectVerticalDragGestures
+                        }
+                        if (units > 0) {
+                            run(Command.OpenSettings)
+                        } else if (Core.tp_is_egg() == 0) {
+                            run(Command.OpenCard)
                         }
                     },
                 ) { _, amount -> dragged += amount }
@@ -451,6 +595,17 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cr
     }
     // Over the canvas, which keeps the bezel's focus.
     if (pokedex.isOpen && pokedex.detail == null) DexList(pokedex, mons)
+    if (listVisible) {
+        panels.version  // read again when it changes
+        content()?.let { shown ->
+            panels.fit(shown.rows.size)
+            PanelList(panels, shown) { index ->
+                clicks.cancel()
+                panels.select(index)
+                pressPanel(index)
+            }
+        }
+    }
     }
 }
 
@@ -461,4 +616,12 @@ private fun reportGame(kind: GameKind, score: Int): Outcome = when (kind) {
     GameKind.Memo -> (Core.tp_memo_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
     GameKind.Clean -> (Core.tp_clean_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
     GameKind.Type -> (Core.tp_type_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
+    GameKind.Sack -> {
+        // The core's sack keeps its own count and clock: replay the hits into
+        // it and let its time run out.
+        Core.tp_sack_start(0)
+        repeat(score) { Core.tp_sack_tap(1) }
+        Core.tp_sack_step(10_000)
+        Outcome(Core.tp_sack_new_high() != 0, Core.tp_sack_gain())
+    }
 }

@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         // One bezel click scrolls this far, so it moves the focus one slot.
         val clickPx = ViewConfiguration.get(this).scaledVerticalScrollFactor
         val focus = FocusRing(Action.values().size, clickPx)
-        setContent { PetScene(game, mons, focus, sound::play, cry) }
+        setContent { PetScene(game, mons, focus, sound, cry) }
     }
 
     override fun onResume() {

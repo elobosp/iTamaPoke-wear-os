@@ -426,3 +426,32 @@ class TypeGame(
         fun rowTop(row: Int): Float = 206f + row * 60
     }
 }
+
+private const val SACK_MS = 10_000L
+
+/** The training sack: as many hits as fit in ten seconds. */
+class SackGame(report: (Int) -> Outcome) : MiniGame(report) {
+    private var until = 0L
+    var msLeft = SACK_MS
+        private set
+    var hitAt = 0L
+        private set
+
+    fun start(nowMs: Long) {
+        until = nowMs + SACK_MS
+    }
+
+    override fun step(nowMs: Long, dtMs: Long): Int? {
+        if (over) return null
+        msLeft = maxOf(0L, until - nowMs)
+        if (msLeft == 0L) finish(nowMs)
+        return null
+    }
+
+    override fun tap(x: Float, y: Float, nowMs: Long): Int? {
+        if (over || nowMs >= until) return null
+        score += 1
+        hitAt = nowMs
+        return Sfx.bounce
+    }
+}

@@ -11,9 +11,15 @@ enum class GameKind(val left: Float, val top: Float, val width: Float, val heigh
     Catch(236f, 140f, 138f, 76f),
     Memo(92f, 224f, 138f, 76f),
     Clean(236f, 224f, 138f, 76f),
-    Type(92f, 308f, 282f, 56f);
+    Type(92f, 308f, 282f, 56f),
+    Sack(0f, 0f, 0f, 0f);  // started from the card, not from the play menu
 
     fun contains(x: Float, y: Float) = x >= left && x <= left + width && y >= top && y <= top + height
+
+    companion object {
+        /** The tiles of the play menu. */
+        val menu get() = values().filter { it != Sack }
+    }
 }
 
 /** A game nobody touches stops holding the screen on after this. */
@@ -35,7 +41,7 @@ class Arcade(
     var kind = GameKind.Ball
         private set
 
-    private val menu = FocusRing(GameKind.values().size, stepPx)
+    private val menu = FocusRing(GameKind.menu.size, stepPx)
     private val pads = FocusRing(CLOCKWISE.size, stepPx)
     private val rows = FocusRing(3, stepPx)
 
@@ -59,14 +65,21 @@ class Arcade(
         menu.reset()
     }
 
+    fun startSack(nowMs: Long) {
+        open = true
+        inputAt = nowMs
+        start(GameKind.Sack, nowMs)
+    }
+
     fun close() {
         open = false
         game = null
     }
 
-    /** One level up: from a game to the menu (nothing recorded), then out. */
+    /** One level up: from a game to the menu (nothing recorded), then out.
+     *  The sack did not come from the menu, so it leaves at once. */
     fun back() {
-        if (game != null) game = null else close()
+        if (game != null && kind != GameKind.Sack) game = null else close()
     }
 
     fun rotate(delta: Float) {
@@ -85,7 +98,7 @@ class Arcade(
         inputAt = nowMs
         val current = game
         if (current == null) {
-            start(GameKind.values()[menu.index], nowMs)
+            start(GameKind.menu[menu.index], nowMs)
             return null
         }
         if (current.over) {
@@ -104,7 +117,7 @@ class Arcade(
         inputAt = nowMs
         val current = game
         if (current == null) {
-            val picked = GameKind.values().firstOrNull { it.contains(x, y) }
+            val picked = GameKind.menu.firstOrNull { it.contains(x, y) }
             if (picked == null) close() else start(picked, nowMs)
             return null
         }
@@ -137,6 +150,7 @@ class Arcade(
             GameKind.Memo -> MemoGame(random, result).also { it.start(nowMs) }
             GameKind.Clean -> CleanGame(random, result).also { it.start(nowMs) }
             GameKind.Type -> TypeGame(random, effectPct, result).also { it.start(nowMs) }
+            GameKind.Sack -> SackGame(result).also { it.start(nowMs) }
         }
     }
 }
