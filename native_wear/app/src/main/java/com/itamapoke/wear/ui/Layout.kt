@@ -115,6 +115,8 @@ enum class TextSlot(
     ResultGain(83f, 222f, 300f, TextRole.Status, 14),
     ResultRecord(83f, 272f, 300f, TextRole.Value, 20),
     ResultJoy(83f, 314f, 300f, TextRole.Value, 20),
+    AmbientTime(123f, 110f, 220f, TextRole.Title, 5),
+    AmbientNote(93f, 350f, 280f, TextRole.Status, 18),
     TipTitle(123f, 76f, 220f, TextRole.Title, 12),
     TipLine0(83f, 232f, 300f, TextRole.Value, 18),
     TipLine1(83f, 270f, 300f, TextRole.Value, 18),

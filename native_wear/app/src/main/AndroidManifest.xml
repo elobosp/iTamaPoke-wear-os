@@ -4,6 +4,8 @@
     <!-- Vibration only: the player's mons/ files are read from this app's own
          external files dir, which needs no permission. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- To stay on screen, dimmed. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.type.watch" />
 
     <application
@@ -11,6 +13,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="iTamaPoke"
         android:theme="@style/Theme.Wear">
+        <uses-library android:name="com.google.android.wearable" android:required="false" />
         <!-- Runs without a paired phone. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
         <activity

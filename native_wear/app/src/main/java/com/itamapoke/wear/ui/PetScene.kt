@@ -71,7 +71,14 @@ private const val MENU_SFX = 18
 private const val NAME_KEY = "name"
 
 @Composable
-fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: CryPlayer) {
+fun PetScene(
+    game: Game,
+    mons: MonsDir,
+    focus: FocusRing,
+    sound: Sound,
+    cry: CryPlayer,
+    ambient: AmbientState,
+) {
     val sfx: (Int) -> Unit = sound::play
     val renderer = remember(mons) { PetRenderer(mons) }
     val foodFocus = remember { FocusRing(4, focus.stepPx) }
@@ -332,7 +339,21 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
         }
     }
 
-    LaunchedEffect(game) {
+    // Dimmed: nothing animates and nothing can be answered. The pet's time
+    // moves, and is saved, each time the system asks for a new picture.
+    LaunchedEffect(ambient.on, ambient.tick) {
+        if (!ambient.on) return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        clicks.cancel()
+        view.keepScreenOn = false
+        if (bath.flush()) Core.tp_clean()
+        game.frame(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
+        game.saveNow(now)
+        frameMs = now
+    }
+
+    LaunchedEffect(game, ambient.on) {
+        if (ambient.on) return@LaunchedEffect
         while (true) {
             withFrameMillis { }
             val now = SystemClock.elapsedRealtime()
@@ -391,6 +412,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
     // no click: the button confirms, twice in a menu goes back. Leaving is
     // the upper (Home) button.
     BackHandler {
+        if (ambient.on) return@BackHandler
         // On a tutorial page a press goes on and two leave it.
         if (tutorial.open) {
             clicks.press(SystemClock.elapsedRealtime(), true, Command.NextTip)?.let {
@@ -641,13 +663,21 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
             val saved = canvas.save()
             val unit = size.minDimension / TP.screen
             canvas.scale(unit, unit)
-            renderer.draw(canvas, now, hour, ui)
+            when {
+                ambient.on -> {
+                    val shift = if (ambient.burnIn) burnShift(ambient.tick) else 0f to 0f
+                    renderer.drawAmbient(canvas, clock(), shift)
+                }
+                // A list covers the whole screen: nothing under it to draw.
+                listVisible || (pokedex.isOpen && pokedex.detail == null) -> Unit
+                else -> renderer.draw(canvas, now, hour, ui)
+            }
             canvas.restoreToCount(saved)
         }
     }
     // Over the canvas, which keeps the bezel's focus.
-    if (pokedex.isOpen && pokedex.detail == null) DexList(pokedex, mons)
-    if (listVisible) {
+    if (!ambient.on && pokedex.isOpen && pokedex.detail == null) DexList(pokedex, mons)
+    if (!ambient.on && listVisible) {
         panels.version  // read again when it changes
         content()?.let { shown ->
             panels.fit(shown.rows.size, shown.state, shown.rest)
@@ -661,6 +691,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
         }
     }
     }
+}
+
+private fun clock(): String = Calendar.getInstance().let {
+    "%02d:%02d".format(java.util.Locale.ROOT, it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE))
 }
 
 /** Hands a finished game to the core, which turns it into joy or training. */

@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.wear.ambient.AmbientLifecycleObserver
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.audio.CryPlayer
 import com.itamapoke.wear.audio.Sound
@@ -21,6 +22,22 @@ class MainActivity : ComponentActivity() {
     private lateinit var mons: MonsDir
     private lateinit var sound: Sound
     private val cry = CryPlayer()
+    private val ambient = AmbientState()
+
+    private val ambientCallbacks = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+            sound.muted = true
+            cry.stop()
+            ambient.enter(ambientDetails.burnInProtectionRequired)
+        }
+
+        override fun onUpdateAmbient() = ambient.update()
+
+        override fun onExitAmbient() {
+            sound.muted = false
+            ambient.exit()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +54,9 @@ class MainActivity : ComponentActivity() {
         // One bezel click scrolls this far, so it moves the focus one slot.
         val clickPx = ViewConfiguration.get(this).scaledVerticalScrollFactor
         val focus = FocusRing(Action.values().size, clickPx)
-        setContent { PetScene(game, mons, focus, sound, cry) }
+        setContent { PetScene(game, mons, focus, sound, cry, ambient) }
+        // Last: if the screen is already dimmed it calls back at once.
+        lifecycle.addObserver(AmbientLifecycleObserver(this, ambientCallbacks))
     }
 
     override fun onResume() {
