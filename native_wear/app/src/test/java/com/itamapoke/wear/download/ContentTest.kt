@@ -82,6 +82,32 @@ class ContentTest {
         assertFalse("psnd001.ogg" in names())
     }
 
+    @Test fun texts_already_there_are_not_replaced() {
+        File(tmp.root, "dex_entries_es.txt").writeText("1|mine\n")
+        run()
+        assertEquals("mine", parseEntries(File(tmp.root, "dex_entries_es.txt").readText())[1])
+        assertNotNull(parseEntries(File(tmp.root, "dex_entries_en.txt").readText())[1])
+    }
+
+    @Test fun a_sheet_that_cannot_be_read_leaves_no_half_sprite() {
+        val unreadable = Content(tmp.root, 1, { if (it.endsWith(".xml")) ANIMS else null }, { null })
+        val sheet = Content(
+            tmp.root, 1,
+            { if (it.endsWith(".xml")) ANIMS else if (it.endsWith(".png")) byteArrayOf(1) else null },
+            { null },
+        )
+        assertTrue(unreadable.run { _, _ -> })  // no such sheet: nothing to do
+        assertFalse(sheet.run { _, _ -> })
+        assertFalse("p001.bin" in names())
+    }
+
+    @Test fun losing_the_charger_or_the_network_is_not_a_failure() {
+        assertEquals(Verdict.Done, verdict(complete = true, blocked = false, failures = 0))
+        assertEquals(Verdict.Wait, verdict(complete = false, blocked = true, failures = 99))
+        assertEquals(Verdict.Again, verdict(complete = false, blocked = false, failures = 4))
+        assertEquals(Verdict.GiveUp, verdict(complete = false, blocked = false, failures = 5))
+    }
+
     @Test fun a_failed_download_leaves_no_file_and_the_next_run_finishes() {
         broken = { it.contains("/0001/") }
         assertFalse(run())

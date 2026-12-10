@@ -36,4 +36,11 @@ class NoticesTest {
         }
         assertEquals(noticeText(1, egg = false), noticeText(99, egg = false))
     }
+
+    @Test fun a_notice_the_system_held_back_is_not_shown_at_night() {
+        assertEquals(0, quietDelay(at(21, 59)))
+        assertEquals(9 * 60, quietDelay(at(23)))
+        assertEquals(60, quietDelay(at(7)))
+        assertEquals(0, quietDelay(at(8)))
+    }
 }

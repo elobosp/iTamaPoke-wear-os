@@ -11,12 +11,14 @@ private const val DAY = 24 * 60
 fun noticeDelay(minutes: Int, egg: Boolean, minuteOfDay: Int): Int? {
     if (minutes < 0) return null
     val delay = if (egg) minutes else maxOf(minutes, SOONEST)
-    val at = (minuteOfDay + delay) % DAY
-    return when {
-        at >= QUIET_FROM -> delay + DAY - at + QUIET_UNTIL
-        at < QUIET_UNTIL -> delay + QUIET_UNTIL - at
-        else -> delay
-    }
+    return delay + quietDelay((minuteOfDay + delay) % DAY)
+}
+
+/** Minutes until the quiet hours end; 0 outside them. */
+fun quietDelay(minuteOfDay: Int): Int = when {
+    minuteOfDay >= QUIET_FROM -> DAY - minuteOfDay + QUIET_UNTIL
+    minuteOfDay < QUIET_UNTIL -> QUIET_UNTIL - minuteOfDay
+    else -> 0
 }
 
 // In tp_set_language's order: es, en, fr, de, it, pt, ko, Korean dex names.

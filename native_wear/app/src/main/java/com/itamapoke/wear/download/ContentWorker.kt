@@ -1,13 +1,18 @@
-// Runs Content on the watch: charging and on an unmetered network, in the
-// foreground where the system allows it, and again later where it does not.
+// Runs Content on the watch, only while charging and on an unmetered network.
+// Started with the app in front it runs in the foreground; otherwise the system
+// gives it ten minutes at a time, and it carries on in the next.
 package com.itamapoke.wear.download
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.os.BatteryManager
 import androidx.core.app.NotificationCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -16,6 +21,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.itamapoke.wear.R
@@ -23,6 +29,7 @@ import com.itamapoke.wear.assets.monsWriteDir
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,7 +40,7 @@ private const val CHANNEL = "content"
 private const val NOTICE_ID = 2
 private const val PERCENT = "percent"
 private const val TIMEOUT_MS = 30_000
-private const val TRIES = 5
+private const val FAILURES = "failures"
 
 enum class Download { Idle, Waiting, Running, Done, Failed }
 
@@ -43,13 +50,14 @@ class ContentWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        // Without it the system gives ten minutes at a time; it resumes.
-        runCatching { setForeground(foreground()) }
+        // Asking from behind is refused, and WorkManager 2.9 then ignores
+        // the constraints of the work for as long as it runs.
+        if (inFront()) runCatching { setForeground(foreground()) }
         val root = applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir
         val content = Content(monsWriteDir(root), SPECIES, ::fetch, ::decode)
         val complete = withContext(Dispatchers.IO) {
             var shown = -1
-            content.run(cancelled = { isStopped }) { done, total ->
+            content.run(cancelled = { isStopped || blocked() }) { done, total ->
                 val percent = done * 100 / total
                 if (percent != shown) {
                     shown = percent
@@ -57,11 +65,27 @@ class ContentWorker(context: Context, params: WorkerParameters) :
                 }
             }
         }
-        return when {
-            complete -> Result.success()
-            runAttemptCount < TRIES -> Result.retry()
-            else -> Result.failure()
+        val blocked = blocked()
+        val prefs = prefs(applicationContext)
+        val failures = prefs.getInt(FAILURES, 0) + if (complete || blocked) 0 else 1
+        prefs.edit().putInt(FAILURES, failures).apply()
+        return when (verdict(complete, blocked, failures)) {
+            Verdict.Done -> Result.success()
+            Verdict.Wait, Verdict.Again -> Result.retry()
+            Verdict.GiveUp -> Result.failure()
         }
+    }
+
+    private fun inFront(): Boolean {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    private fun blocked(): Boolean {
+        val battery = applicationContext.getSystemService(BatteryManager::class.java)
+        val network = applicationContext.getSystemService(ConnectivityManager::class.java)
+        return !battery.isCharging || network.activeNetwork == null || network.isActiveNetworkMetered
     }
 
     private fun foreground(): ForegroundInfo {
@@ -102,6 +126,9 @@ class ContentWorker(context: Context, params: WorkerParameters) :
     }
 
     companion object {
+        private fun prefs(context: Context) =
+            context.getSharedPreferences(WORK, Context.MODE_PRIVATE)
+
         fun state(context: Context): Flow<DownloadState> =
             WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK).map { infos ->
                 val info = infos.lastOrNull()
@@ -123,7 +150,12 @@ class ContentWorker(context: Context, params: WorkerParameters) :
                         .setRequiredNetworkType(NetworkType.UNMETERED)
                         .build(),
                 )
+                // Short: a retry is mostly the charger coming back.
+                .setBackoffCriteria(
+                    BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS,
+                )
                 .build()
+            prefs(context).edit().remove(FAILURES).apply()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
         }

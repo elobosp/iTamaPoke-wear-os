@@ -113,7 +113,7 @@ fun PetScene(
     val download by remember { ContentWorker.state(view.context) }
         .collectAsState(DownloadState(Download.Idle))
     // New files are on disk: forget the sprites that were missing.
-    LaunchedEffect(download.kind) { if (download.kind == Download.Done) mons.clearCache() }
+    LaunchedEffect(download.kind) { if (download.kind != Download.Running) mons.clearCache() }
     val tutorial = remember {
         val prefs = view.context.getSharedPreferences("settings", 0)
         Tutorial(

@@ -6,6 +6,7 @@ package com.itamapoke.wear.download
 import com.itamapoke.wear.dex.Thumbs
 import com.itamapoke.wear.dex.parseEntries
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.Locale
@@ -24,6 +25,19 @@ private val CRY_KINDS = listOf("m4a", "mp3", "wav", "ogg")
 private const val WORKERS = 4
 private const val GIVE_UP = 20     // failures in a row: the network is gone
 private const val SAVE_EVERY = 25  // species between writes of the texts
+
+private const val TRIES = 5      // failed runs before saying so
+
+enum class Verdict { Done, Wait, Again, GiveUp }
+
+/** What a run that ended leaves to do. Losing the charger or the network
+ *  [blocked] it; that is not one of its [failures]. */
+fun verdict(complete: Boolean, blocked: Boolean, failures: Int): Verdict = when {
+    complete -> Verdict.Done
+    blocked -> Verdict.Wait
+    failures < TRIES -> Verdict.Again
+    else -> Verdict.GiveUp
+}
 
 private fun number(dex: Int) = "%03d".format(Locale.ROOT, dex)
 
@@ -79,7 +93,9 @@ class Content(
         val folder = "$SPRITES/%04d".format(Locale.ROOT, dex) + if (shiny) "/0000/0001" else ""
         val anims = fetch("$folder/AnimData.xml") ?: return  // no such sheet
         val bytes = packSprite(parseAnims(anims)) { sheet ->
-            fetch("$folder/$sheet-Anim.png")?.let(decode)
+            fetch("$folder/$sheet-Anim.png")?.let {
+                decode(it) ?: throw IOException("unreadable sheet")
+            }
         } ?: return
         write(name, bytes)
     }
@@ -95,7 +111,7 @@ class Content(
         val json = fetch("$TEXTS/$dex/") ?: return
         val texts = flavourTexts(String(json, Charsets.UTF_8))
         synchronized(entries) {
-            for ((language, known) in entries) texts[language]?.let { known[dex] = it }
+            for ((language, known) in entries) texts[language]?.let { known.putIfAbsent(dex, it) }
             if (++unsaved >= SAVE_EVERY) saveTexts()
         }
     }

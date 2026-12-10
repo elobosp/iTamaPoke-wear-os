@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.itamapoke.wear.R
 import com.itamapoke.wear.ui.MainActivity
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 private const val WORK = "notice"
@@ -30,6 +31,12 @@ class NoticeWorker(context: Context, params: WorkerParameters) : Worker(context,
     override fun doWork(): Result {
         val manager = NotificationManagerCompat.from(applicationContext)
         if (!manager.areNotificationsEnabled()) return Result.success()
+        // The system may run it long after its time: not in the quiet hours.
+        val wait = quietDelay(LocalTime.now().let { it.hour * 60 + it.minute })
+        if (wait > 0) {
+            schedule(applicationContext, wait, inputData.getString(TEXT).orEmpty())
+            return Result.success()
+        }
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "iTamaPoke", NotificationManager.IMPORTANCE_DEFAULT),
         )
