@@ -43,9 +43,18 @@ Pet &tp_battle_pet() { return gPet; }
 // TPSetSfxHook trampoline both use) -- here it just forwards the id to a JS
 // function, same shape as TPPet.mm's Objective-C block trampoline. web/'s
 // audio module (not yet written) supplies `Module.onSfx`.
+#ifdef __EMSCRIPTEN__
 EM_JS(void, tp_js_on_sfx, (int id), {
   if (Module.onSfx) Module.onSfx(id);
 });
+#else
+// Native builds (native_wear/, Android and the host tests) have no JS side:
+// whoever hosts the core installs this.
+void (*tp_sfx_hook)(int) = nullptr;
+static void tp_js_on_sfx(int id) {
+  if (tp_sfx_hook) tp_sfx_hook(id);
+}
+#endif
 
 void sfxPlay(uint8_t id) { tp_js_on_sfx((int)id); }
 
