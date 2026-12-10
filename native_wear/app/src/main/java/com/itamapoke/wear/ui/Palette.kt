@@ -5,6 +5,15 @@ package com.itamapoke.wear.ui
 
 enum class TextRole { Title, Label, Value, Hint, Status, ButtonLabel, TypeChip }
 
+/** A coloured button and the text on it. */
+enum class Tone(val fill: Int, val text: Int) {
+    Danger(0xFFB3261E.toInt(), 0xFFFFFFFF.toInt()),
+    Warn(rgb565ToArgb(0xED07), rgb565ToArgb(0x2946)),
+    Ok(rgb565ToArgb(0x5DCD), rgb565ToArgb(0x2946)),
+    Neutral(rgb565ToArgb(0xDE97), rgb565ToArgb(0x2946)),
+    Gloom(0xFF3A445A.toInt(), 0xFFC8D2E0.toInt()),
+}
+
 object Palette {
     val bgDay = rgb565ToArgb(0xF77C)
     val bgNight = rgb565ToArgb(0x10C5)

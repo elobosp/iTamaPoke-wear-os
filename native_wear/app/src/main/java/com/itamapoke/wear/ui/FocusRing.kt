@@ -6,7 +6,10 @@ import androidx.compose.runtime.setValue
 
 /** Which of [count] items the bezel has selected. [stepPx] is the rotary
  *  scroll distance of one slot (one bezel click on the watch). */
-class FocusRing(val count: Int = 4, val stepPx: Float = 40f) {
+class FocusRing(count: Int = 4, val stepPx: Float = 40f) {
+    var count = count
+        private set
+
     var index by mutableIntStateOf(0)
     private var pending = 0f
 
@@ -19,6 +22,12 @@ class FocusRing(val count: Int = 4, val stepPx: Float = 40f) {
         pending = if (steps == whole) pending - steps * stepPx else 0f
         index = (index + steps).mod(count)
         return steps
+    }
+
+    /** For a screen whose items come and go. */
+    fun resize(newCount: Int) {
+        count = newCount
+        if (index >= newCount) index = 0
     }
 
     fun reset() {

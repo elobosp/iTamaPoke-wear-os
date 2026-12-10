@@ -34,6 +34,26 @@ object TP {
     const val foodTop = 288f
     const val foodColumn = 66f
     const val foodHeight = 64f
+
+    // The evolve button and the wider farewell/runaway one (TP.evoBtn/farBtn).
+    const val evoLeft = 105f
+    const val evoTop = 172f
+    const val evoWidth = 256f
+    const val evoHeight = 64f
+    const val farLeft = 29f
+    const val farTop = 176f
+    const val farWidth = 408f
+    const val farHeight = 58f
+
+    const val dialogLeft = 63f
+    const val dialogTop = 140f
+    const val dialogWidth = 340f
+    const val dialogHeight = 200f
+    const val answerLeft = 93f
+    const val answerWidth = 280f
+    const val answerHeight = 52f
+    const val answerTop = 196f
+    const val answerGap = 14f
 }
 
 /** The four buttons under the pet, in bezel focus order. */
@@ -66,6 +86,12 @@ enum class TextSlot(
     Starter2(152f, 328f, 238f, TextRole.Status, 10),
     FallbackName(93f, 264f, 280f, TextRole.Status, 10),
     Sleeping(310f, 140f, 60f, TextRole.Status, 2),
+    CtaEvolve(117f, 204f, 232f, TextRole.ButtonLabel, 12),
+    CtaEnding(41f, 205f, 384f, TextRole.ButtonLabel, 20),
+    DialogTitle(83f, 168f, 300f, TextRole.Status, 20),
+    Answer0(105f, 222f, 256f, TextRole.ButtonLabel, 12),
+    Answer1(105f, 288f, 256f, TextRole.ButtonLabel, 12),
+    DialogNote(83f, 328f, 300f, TextRole.Value, 20),
 }
 
 object Layout {
@@ -86,6 +112,21 @@ object Layout {
         Action.values()
             .minByOrNull { hypot(x - it.x, y - it.y) }
             ?.takeIf { hypot(x - it.x, y - it.y) <= HIT_RADIUS }
+
+    fun onCta(cta: Cta, x: Float, y: Float): Boolean =
+        if (cta == Cta.Evolve) {
+            inside(x, y, TP.evoLeft, TP.evoTop, TP.evoWidth, TP.evoHeight)
+        } else {
+            inside(x, y, TP.farLeft, TP.farTop, TP.farWidth, TP.farHeight)
+        }
+
+    fun answerTop(index: Int): Float = TP.answerTop + index * (TP.answerHeight + TP.answerGap)
+
+    fun onAnswer(index: Int, x: Float, y: Float): Boolean =
+        inside(x, y, TP.answerLeft, answerTop(index), TP.answerWidth, TP.answerHeight)
+
+    private fun inside(x: Float, y: Float, left: Float, top: Float, width: Float, height: Float) =
+        x >= left && x <= left + width && y >= top && y <= top + height
 
     /** Column of the food menu: 0..2 are berries, 3 is candy. */
     fun foodAt(x: Float, y: Float): Int? {

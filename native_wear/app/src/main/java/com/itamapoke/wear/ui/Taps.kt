@@ -13,15 +13,27 @@ sealed interface Command {
     object ToggleLight : Command
     object Clean : Command
     object Caress : Command
+    data class Ask(val dialog: Dialog) : Command
+    object Accept : Command
+    object Decline : Command
+    object Runaway : Command
 }
 
 object Taps {
-    fun idle(x: Float, y: Float, isEgg: Boolean, sleeping: Boolean, feedOpen: Boolean): Command {
+    fun idle(
+        x: Float,
+        y: Float,
+        isEgg: Boolean,
+        sleeping: Boolean,
+        feedOpen: Boolean,
+        cta: Cta? = null,
+    ): Command {
         if (feedOpen) {
             val food = Layout.foodAt(x, y) ?: return Command.CloseMenu
             return food(food)
         }
         if (isEgg) return Command.TapEgg
+        if (cta != null && Layout.onCta(cta, x, y)) return of(cta)
         Layout.hitTest(x, y)?.let { action ->
             return if (sleeping && action != Action.Light) Command.None else of(action)
         }
@@ -35,13 +47,35 @@ object Taps {
         isEgg: Boolean,
         sleeping: Boolean,
         feedOpen: Boolean,
-        focused: Action,
+        focused: Action?,
         focusedFood: Int,
+        cta: Cta? = null,
     ): Command = when {
         feedOpen -> food(focusedFood)
         isEgg -> Command.TapEgg
         sleeping -> Command.ToggleLight
+        // No action focused: the ring is on the big button.
+        focused == null -> cta?.let { of(it) } ?: Command.None
         else -> of(focused)
+    }
+
+    /** A tap while [dialog] is open. Only the release question closes by
+     *  tapping elsewhere, as in the web build. */
+    fun dialog(x: Float, y: Float, dialog: Dialog): Command = when {
+        Layout.onAnswer(0, x, y) -> Command.Accept
+        Layout.onAnswer(1, x, y) -> Command.Decline
+        dialog == Dialog.Release -> Command.CloseMenu
+        else -> Command.None
+    }
+
+    /** The button on the focused answer: 0 is the first, 1 the second. */
+    fun confirmDialog(focused: Int): Command =
+        if (focused == 0) Command.Accept else Command.Decline
+
+    private fun of(cta: Cta) = when (cta) {
+        Cta.Evolve -> Command.Ask(Dialog.Evolve)
+        Cta.Farewell -> Command.Ask(Dialog.Farewell)
+        Cta.Runaway -> Command.Runaway
     }
 
     private fun food(column: Int) =

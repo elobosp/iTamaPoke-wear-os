@@ -22,6 +22,9 @@ data class SceneUi(
     val starterSelected: Int?,
     val pose: Pose,
     val bath: Bath,
+    val cta: Cta?,
+    val dialog: Dialog?,
+    val dialogFocus: Int,
 )
 
 private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
@@ -31,13 +34,13 @@ val LANGUAGE_CODES = listOf("ES", "EN", "FR", "DE", "IT", "PT", "KR", "kr")
 
 
 class PetRenderer(private val mons: MonsDir) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    internal val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     }
-    private val pixels = Paint().apply { isFilterBitmap = false }
-    private val box = RectF()
+    internal val pixels = Paint().apply { isFilterBitmap = false }
+    internal val box = RectF()
 
     private data class FrameKey(val sprite: Tpk2Sprite, val act: Int, val frame: Int)
 
@@ -47,7 +50,11 @@ class PetRenderer(private val mons: MonsDir) {
     private val icons = HashMap<PixelIcon, Bitmap>()
 
     fun draw(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
-        if (Core.tp_awaiting_starter() != 0) drawStarters(c, ui.starterPage, ui.starterSelected) else drawIdle(c, nowMs, hour, ui)
+        when {
+            Core.tp_awaiting_starter() != 0 -> drawStarters(c, ui.starterPage, ui.starterSelected)
+            Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0 -> drawCeremony(c, nowMs, hour)
+            else -> drawIdle(c, nowMs, hour, ui)
+        }
     }
 
     private fun drawStarters(c: Canvas, page: Int, selected: Int?) {
@@ -98,11 +105,7 @@ class PetRenderer(private val mons: MonsDir) {
 
         val header = Core.tp_header_name()
         write(c, TextSlot.Header, header, night, plate = true)
-        val status = when {
-            Core.tp_ceremony() != 0 -> Core.tp_ceremony_message()
-            egg -> Core.tp_egg_message()
-            else -> Core.tp_status_message()
-        }
+        val status = if (egg) Core.tp_egg_message() else Core.tp_status_message()
         write(c, TextSlot.Status, status, night, plate = true)
 
         if (egg) {
@@ -141,8 +144,84 @@ class PetRenderer(private val mons: MonsDir) {
             }
         }
 
+        ui.cta?.let {
+            drawCta(c, nowMs, it, focused = !ui.feedOpen && focused == Action.values().size)
+        }
         if (sleeping) write(c, TextSlot.Sleeping, "Zz", night = true)
         if (ui.feedOpen) drawFeedMenu(c, ui.foodFocus)
+        ui.dialog?.let { drawDialog(c, it, ui.dialogFocus) }
+    }
+
+    /** The pulsing button for an evolution or an ending. */
+    private fun drawCta(c: Canvas, nowMs: Long, cta: Cta, focused: Boolean) {
+        val evolve = cta == Cta.Evolve
+        val tone = when (cta) {
+            Cta.Evolve -> Tone.Danger
+            Cta.Farewell -> Tone.Warn
+            Cta.Runaway -> Tone.Gloom
+        }
+        val pulse = (if (evolve) 5 else 4) * kotlin.math.sin(nowMs * 0.005).toFloat()
+        val left = (if (evolve) TP.evoLeft else TP.farLeft) - pulse
+        val top = (if (evolve) TP.evoTop else TP.farTop) - pulse
+        val width = (if (evolve) TP.evoWidth else TP.farWidth) + pulse * 2
+        val height = (if (evolve) TP.evoHeight else TP.farHeight) + pulse * 2
+        roundRect(c, left, top, width, height, 18f, tone.fill)
+        outline(c, left, top, width, height, 18f, Palette.white, 3f)
+        if (focused) {
+            outline(c, left - 5, top - 5, width + 10, height + 10, 22f, Palette.ink, 6f)
+        }
+        val (slot, label) = when (cta) {
+            Cta.Evolve -> TextSlot.CtaEvolve to Core.tp_evolve_button_text()
+            Cta.Farewell -> TextSlot.CtaEnding to Core.tp_farewell_button_text()
+            Cta.Runaway -> TextSlot.CtaEnding to Core.tp_runaway_button_text()
+        }
+        write(c, slot, label, color = tone.text)
+    }
+
+    private fun drawDialog(c: Canvas, dialog: Dialog, focus: Int) {
+        roundRect(c, TP.dialogLeft, TP.dialogTop, TP.dialogWidth, TP.dialogHeight, 18f, Palette.white)
+        outline(c, TP.dialogLeft, TP.dialogTop, TP.dialogWidth, TP.dialogHeight, 18f, Palette.ink, 2f)
+        val title: String
+        val answers: List<Pair<String, Tone>>
+        when (dialog) {
+            Dialog.Evolve -> {
+                title = Core.tp_evolve_question()
+                answers = listOf(
+                    Core.tp_evolve_button_text() to Tone.Danger,
+                    Core.tp_evolve_keep_text() to Tone.Neutral,
+                )
+            }
+            Dialog.Farewell -> {
+                title = Core.tp_farewell_question()
+                answers = listOf(
+                    Core.tp_farewell_go_text() to Tone.Warn,
+                    Core.tp_farewell_stay_text() to Tone.Ok,
+                )
+            }
+            Dialog.Release -> {
+                title = Core.tp_release_question()
+                answers = listOf(
+                    Core.tp_yes_text() to Tone.Danger,
+                    Core.tp_no_text() to Tone.Neutral,
+                )
+            }
+        }
+        write(c, TextSlot.DialogTitle, title)
+        answers.forEachIndexed { i, (label, tone) ->
+            val top = Layout.answerTop(i)
+            roundRect(c, TP.answerLeft, top, TP.answerWidth, TP.answerHeight, 14f, tone.fill)
+            if (i == focus) {
+                outline(
+                    c, TP.answerLeft - 4, top - 4, TP.answerWidth + 8, TP.answerHeight + 8,
+                    17f, Palette.ink, 5f,
+                )
+            }
+            write(c, if (i == 0) TextSlot.Answer0 else TextSlot.Answer1, label, color = tone.text)
+        }
+        // The evolve button appears on level alone; say why it would refuse.
+        if (dialog == Dialog.Evolve && Core.tp_evolution_status_kind() == 2) {
+            write(c, TextSlot.DialogNote, Core.tp_evolution_status())
+        }
     }
 
     /** The current creature's sheet, null if its file was never pushed. */
@@ -213,7 +292,7 @@ class PetRenderer(private val mons: MonsDir) {
         c.drawBitmap(bitmap, null, box, pixels)
     }
 
-    private fun bitmapOf(sprite: Tpk2Sprite, act: Int, frame: Int): Bitmap? {
+    internal fun bitmapOf(sprite: Tpk2Sprite, act: Int, frame: Int): Bitmap? {
         val key = FrameKey(sprite, act, frame)
         frames[key]?.let { return it }
         val a = sprite.actions[act] ?: return null
@@ -221,7 +300,7 @@ class PetRenderer(private val mons: MonsDir) {
         return Bitmap.createBitmap(argb, a.w, a.h, Bitmap.Config.ARGB_8888).also { frames[key] = it }
     }
 
-    private fun drawIcon(c: Canvas, icon: PixelIcon, left: Float, top: Float, scale: Float) {
+    internal fun drawIcon(c: Canvas, icon: PixelIcon, left: Float, top: Float, scale: Float) {
         val bitmap = icons.getOrPut(icon) {
             Bitmap.createBitmap(icon.argb, icon.w, icon.h, Bitmap.Config.ARGB_8888)
         }
@@ -282,13 +361,14 @@ class PetRenderer(private val mons: MonsDir) {
 
     /** One line in [slot], shrunk or cut to fit. [plate] puts the role's
      *  background behind it, for text over the painted scene. */
-    private fun write(
+    internal fun write(
         c: Canvas,
         slot: TextSlot,
         value: String,
         night: Boolean = false,
         centred: Boolean = true,
         plate: Boolean = false,
+        color: Int? = null,
     ) {
         val (shown, size) = Layout.fitText(value, Layout.textSize(slot.role), slot.maxWidth) { s, px ->
             text.textSize = px
@@ -305,11 +385,11 @@ class PetRenderer(private val mons: MonsDir) {
                 Palette.background(slot.role, night),
             )
         }
-        text.color = Palette.text(slot.role, night)
+        text.color = color ?: Palette.text(slot.role, night)
         c.drawText(shown, x, slot.cy - (text.ascent() + text.descent()) / 2, text)
     }
 
-    private fun roundRect(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) {
+    internal fun roundRect(c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) {
         fill.color = color
         box.set(x, y, x + w, y + h)
         c.drawRoundRect(box, r, r, fill)

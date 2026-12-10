@@ -13,12 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,10 +30,14 @@ import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.game.Game
 import java.util.Calendar
 import kotlin.random.Random
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val FRAME_MS = 50L      // sprite frames are 50 ms or longer
 private const val MENU_MS = 6_000L
 private const val SWIPE_UNITS = 80f
+private const val RELEASE_MS = 10_000L  // an unanswered release question closes
+private const val HOLD_MS = 3_000L
+private const val DENY = 7
 
 @Composable
 fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
@@ -46,6 +52,43 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     val clicks = remember { ButtonClicks() }
     val behaviour = remember { Behaviour { Random.nextInt(it) } }
     val bath = remember { Bath { Random.nextInt(it) } }
+    val dialogFocus = remember { FocusRing(2, focus.stepPx) }
+    var dialog by remember { mutableStateOf<Dialog?>(null) }
+    var releaseUntil by remember { mutableLongStateOf(0L) }
+    var cta by remember { mutableStateOf<Cta?>(null) }
+
+    /** An animation owns the screen and nothing can be pressed. */
+    fun busy() = Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0
+
+    fun currentCta(): Cta? =
+        if (Core.tp_awaiting_starter() != 0 || Core.tp_is_egg() != 0 || busy()) {
+            null
+        } else {
+            ctaFor(
+                Core.tp_wants_evolve() != 0,
+                Core.tp_can_runaway() != 0,
+                Core.tp_wants_farewell() != 0,
+            )
+        }
+
+    fun decide(accept: Boolean) {
+        val asked = dialog ?: return
+        dialog = null
+        val now = SystemClock.elapsedRealtime()
+        game.act(now) {
+            when (asked) {
+                Dialog.Evolve -> when {
+                    !accept -> Core.tp_decline_evolve()
+                    Core.tp_can_evolve_now() != 0 -> Core.tp_evolve()
+                    else -> sfx(DENY)
+                }
+                Dialog.Farewell ->
+                    if (accept) Core.tp_start_farewell() else Core.tp_decline_farewell()
+                Dialog.Release -> if (accept) Core.tp_release()
+            }
+        }
+        game.saveNow(now)
+    }
 
     fun run(command: Command) {
         soundFor(command, Core.tp_sleeping() != 0)?.let(sfx)
@@ -64,7 +107,24 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 foodFocus.reset()
                 menuUntil = frameMs + MENU_MS
             }
-            Command.CloseMenu -> menuUntil = 0
+            Command.CloseMenu -> {
+                menuUntil = 0
+                dialog = null
+            }
+            is Command.Ask -> {
+                menuUntil = 0
+                dialogFocus.reset()
+                dialogFocus.onRotary(dialogFocus.stepPx)  // starts on the safe answer
+                releaseUntil = SystemClock.elapsedRealtime() + RELEASE_MS
+                dialog = command.dialog
+            }
+            Command.Accept -> decide(true)
+            Command.Decline -> decide(false)
+            Command.Runaway -> {
+                val now = SystemClock.elapsedRealtime()
+                game.act(now) { Core.tp_start_runaway() }
+                game.saveNow(now)
+            }
             is Command.FeedBerry -> {
                 Core.tp_feed_berry(command.color)
                 menuUntil = 0
@@ -87,7 +147,15 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             withFrameMillis { }
             val now = SystemClock.elapsedRealtime()
             if (now - frameMs >= FRAME_MS) {
-                game.frame(now)
+                // The pet's clock stops while the player decides its fate.
+                game.frame(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
+                if (dialog == Dialog.Release && now > releaseUntil) dialog = null
+                if (Core.tp_awaiting_starter() == 0 && busy()) {
+                    menuUntil = 0
+                    dialog = null
+                }
+                cta = currentCta()
+                focus.resize(Action.values().size + if (cta != null) 1 else 0)
                 if (Core.tp_awaiting_starter() == 0 && Core.tp_is_egg() == 0) {
                     val sprite = renderer.petSprite()
                     behaviour.advance(now, sprite, Core.tp_mood())
@@ -108,22 +176,39 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     // no click: the button confirms, twice in a menu goes back. Leaving is
     // the upper (Home) button.
     BackHandler {
-        val confirm =
-            if (Core.tp_awaiting_starter() != 0) {
-                starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
-            } else {
-                Taps.confirm(
-                    isEgg = Core.tp_is_egg() != 0,
-                    sleeping = Core.tp_sleeping() != 0,
-                    feedOpen = frameMs < menuUntil,
-                    focused = Action.values()[focus.index],
-                    focusedFood = foodFocus.index,
-                )
-            }
+        val starting = Core.tp_awaiting_starter() != 0
+        if (!starting && busy()) return@BackHandler
+        val confirm = when {
+            starting -> starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
+            dialog != null -> Taps.confirmDialog(dialogFocus.index)
+            else -> Taps.confirm(
+                isEgg = Core.tp_is_egg() != 0,
+                sleeping = Core.tp_sleeping() != 0,
+                feedOpen = frameMs < menuUntil,
+                focused = Action.values().getOrNull(focus.index),
+                focusedFood = foodFocus.index,
+                cta = cta,
+            )
+        }
         val now = SystemClock.elapsedRealtime()
-        val inMenu = frameMs < menuUntil
-        if (inMenu) menuUntil = frameMs + MENU_MS  // still choosing
-        clicks.press(now, inMenu, confirm)?.let { run(it) }
+        val feeding = frameMs < menuUntil
+        if (feeding) menuUntil = frameMs + MENU_MS  // still choosing
+        clicks.press(now, feeding || dialog != null, confirm)?.let { run(it) }
+    }
+
+    fun tapCommand(x: Float, y: Float): Command {
+        if (Core.tp_awaiting_starter() != 0) {
+            return Taps.starter(x, y, starters.page, Core.tp_starter_count())
+        }
+        if (busy()) return Command.None
+        dialog?.let { return Taps.dialog(x, y, it) }
+        return Taps.idle(
+            x, y,
+            isEgg = Core.tp_is_egg() != 0,
+            sleeping = Core.tp_sleeping() != 0,
+            feedOpen = frameMs < menuUntil,
+            cta = cta,
+        )
     }
 
     Canvas(
@@ -134,6 +219,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 clicks.cancel()
                 when {
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
+                    dialog != null -> dialogFocus.onRotary(delta)
                     frameMs < menuUntil -> {
                         foodFocus.onRotary(delta)
                         menuUntil = frameMs + MENU_MS  // still choosing
@@ -145,24 +231,31 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             .focusRequester(requester)
             .focusable()
             .pointerInput(game) {
-                detectTapGestures { at ->
-                    clicks.cancel()
+                var held = false
+                fun units(at: Offset): Offset {
                     val unit = minOf(size.width, size.height) / TP.screen
-                    val x = at.x / unit
-                    val y = at.y / unit
-                    run(
-                        if (Core.tp_awaiting_starter() != 0) {
-                            Taps.starter(x, y, starters.page, Core.tp_starter_count())
-                        } else {
-                            Taps.idle(
-                                x, y,
-                                isEgg = Core.tp_is_egg() != 0,
-                                sleeping = Core.tp_sleeping() != 0,
-                                feedOpen = frameMs < menuUntil,
-                            )
-                        },
-                    )
+                    return Offset(at.x / unit, at.y / unit)
                 }
+                detectTapGestures(
+                    // Holding on the pet for three seconds asks to let it go.
+                    onPress = { at ->
+                        held = false
+                        val p = units(at)
+                        if (Core.tp_awaiting_starter() == 0 && tapCommand(p.x, p.y) == Command.Caress &&
+                            withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
+                        ) {
+                            held = true
+                            run(Command.Ask(Dialog.Release))
+                        }
+                    },
+                    onTap = { at ->
+                        if (!held) {
+                            clicks.cancel()
+                            val p = units(at)
+                            run(tapCommand(p.x, p.y))
+                        }
+                    },
+                )
             }
             .pointerInput(game) {
                 var dragged = 0f
@@ -184,7 +277,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         val now = frameMs
         val ui = SceneUi(
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
-            behaviour.pose, bath,
+            behaviour.pose, bath, cta, dialog, dialogFocus.index,
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
