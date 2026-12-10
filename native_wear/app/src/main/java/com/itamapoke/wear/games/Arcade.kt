@@ -42,8 +42,8 @@ class Arcade(
     private var inputAt = 0L
     private var turned = false  // the bezel reports no time: tick stamps it
 
-    /** A game in progress that someone is still playing. */
-    fun awake(nowMs: Long) = game?.over == false && nowMs - inputAt < AWAKE_MS
+    /** A game someone is still playing, or a result still being read. */
+    fun awake(nowMs: Long) = game?.let { it.over || nowMs - inputAt < AWAKE_MS } == true
 
     val menuFocus: Int get() = menu.index
     val focusedPad: Int get() = CLOCKWISE[pads.index]

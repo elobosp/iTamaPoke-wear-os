@@ -108,4 +108,11 @@ class ArcadeTest {
     }
 
     @Test fun in_the_menu_the_screen_may_dim() = assertFalse(open().awake(0))
+
+    @Test fun the_result_card_keeps_the_screen_on() {
+        open(clicks = 1).press(0)
+        arcade.tick(CATCH_MS, 50)
+        // Nobody has touched it for longer than a running game waits.
+        assertTrue(arcade.awake(31_000))
+    }
 }
