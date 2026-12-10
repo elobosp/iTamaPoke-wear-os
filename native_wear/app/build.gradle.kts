@@ -38,6 +38,12 @@ android {
         }
     }
 
+    // What goes on the watch: a debug build runs uncompiled and Compose is far
+    // slower in it. Same key, so it installs over the debug one.
+    buildTypes {
+        release { signingConfig = signingConfigs.getByName("debug") }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {
@@ -52,6 +58,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.9.0")
+    // Only a transitive dependency, but older than 1.3 fails the release lint.
+    implementation("androidx.fragment:fragment:1.6.2")
     implementation("androidx.wear:wear-input:1.2.0")
     implementation("androidx.wear:wear:1.3.0")  // always-on
     // 2.10 needs compileSdk 35.
