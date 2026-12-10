@@ -45,4 +45,12 @@ class DexFilesTest {
         assertNull(Thumbs.parse(byteArrayOf(1, 2, 3)))
         assertNull(Thumbs.parse(atlas.copyOf(16))!!.thumb(1, false))
     }
+
+    @Test fun an_offset_past_any_file_is_not_a_crash() {
+        val broken = byteArrayOf(
+            'T'.code.toByte(), 'P'.code.toByte(), 'T'.code.toByte(), 'H'.code.toByte(), 1, 0,
+            0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F,
+        )
+        assertNull(Thumbs.parse(broken)!!.thumb(1, false))
+    }
 }

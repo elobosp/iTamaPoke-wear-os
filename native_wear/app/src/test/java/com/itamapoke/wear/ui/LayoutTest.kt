@@ -2,6 +2,7 @@ package com.itamapoke.wear.ui
 
 import com.itamapoke.wear.battle.BattleButton
 import com.itamapoke.wear.panel.shortBattleLabel
+import com.itamapoke.wear.panel.shortHint
 import com.itamapoke.wear.panel.shortLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -131,5 +132,13 @@ class LayoutTest {
         }
         assertEquals("PIKACHU Lv.7", shortLevel("PIKACHU Lv.7"))
         assertEquals("CHARMANDER 12", shortLevel("CHARMANDER Lv.12"))
+    }
+
+    @Test fun the_pokedex_back_hint_fits_in_every_language() {
+        val hints = listOf(
+            "tap to go back", "toca para volver", "touche pour revenir",
+            "tippen: zurueck", "tocca per tornare", "toque para voltar",
+        )
+        for (hint in hints) assertFits(TextSlot.DexBack, shortHint(hint))
     }
 }

@@ -12,6 +12,9 @@ interface PetCore {
     /** The core stayed alive without ticks for a while; see tp_resume. */
     fun resume(nowMs: Int)
 
+    /** A farewell, release or runaway is playing. */
+    fun ceremony(): Boolean = false
+
     /** Moves the clock without running game time; see tp_set_clock. */
     fun setClock(nowMs: Int)
 }
@@ -89,11 +92,17 @@ class Game(
         if (!started || paused) return
         // Exporting stamps the state as current, so time away goes in first.
         catchUp(nowMs)
-        store.write(core.exportState())
+        // A full or failing disk must not close the game: the old save stays
+        // and the next autosave tries again.
+        runCatching { store.write(core.exportState()) }
     }
 
     private fun catchUp(nowMs: Long) {
-        if (nowMs - lastSeenMs >= ABSENCE_MS) core.resume(nowMs.toInt())
+        if (nowMs - lastSeenMs >= ABSENCE_MS) {
+            // Resuming would cut a farewell short; it waits until that is over.
+            if (core.ceremony()) return
+            core.resume(nowMs.toInt())
+        }
         lastSeenMs = nowMs
     }
 }

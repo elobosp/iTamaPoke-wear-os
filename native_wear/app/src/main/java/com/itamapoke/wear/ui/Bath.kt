@@ -28,6 +28,9 @@ class Bath(private val random: (Int) -> Int) {
 
     fun remaining(nowMs: Long): Long = (until - nowMs).coerceAtLeast(0)
 
+    /** Ends a bath that is running, for when nobody will see the rest of it. */
+    fun flush(): Boolean = (until != 0L).also { until = 0 }
+
     /** True exactly once, when the suds are over. */
     fun finished(nowMs: Long): Boolean {
         if (until == 0L || nowMs <= until) return false

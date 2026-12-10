@@ -15,8 +15,9 @@ class CryPlayer {
         stop()
         if (same) return
         // An unreadable file or no free output is no reason to crash.
+        val starting = MediaPlayer()
         player = runCatching {
-            MediaPlayer().apply {
+            starting.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
@@ -28,7 +29,7 @@ class CryPlayer {
                 prepare()
                 start()
             }
-        }.getOrNull()
+        }.onFailure { starting.release() }.getOrNull()
         dex = species
     }
 

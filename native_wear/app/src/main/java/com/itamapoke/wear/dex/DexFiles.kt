@@ -28,7 +28,7 @@ class Thumbs private constructor(private val bytes: ByteArray, private val count
         if (dex !in 1..count) return null
         val entry = 6 + 4 * (dex - 1)
         val offset = u16(entry) or (u16(entry + 2) shl 16)
-        if (offset <= 0 || offset + 3 > bytes.size) return null
+        if (offset <= 0 || offset > bytes.size - 3) return null
         val width = u8(offset)
         val height = u8(offset + 1)
         val colors = u8(offset + 2)

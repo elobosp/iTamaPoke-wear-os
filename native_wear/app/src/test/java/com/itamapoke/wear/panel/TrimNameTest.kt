@@ -31,4 +31,10 @@ class TrimNameTest {
         assertEquals("", typedNickname("   ", 15))  // asking for no nickname
         assertEquals("ab", typedNickname("ab\uD83D\uDE00", 15))
     }
+
+    // The core marks a shiny with a leading star.
+    @Test fun a_star_cannot_open_a_name() {
+        assertEquals("Pepe*", trimName("** Pepe*", 15))
+        assertNull(typedNickname("*", 15))
+    }
 }

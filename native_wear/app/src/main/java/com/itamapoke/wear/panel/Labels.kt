@@ -37,3 +37,6 @@ fun shortBattleLabel(label: String): String {
 /** "NAME Lv.n", without the "Lv." when it would not fit. */
 fun shortLevel(label: String) =
     if (label.length <= LABEL_LETTERS) label else label.replace(" Lv.", " ")
+
+/** The Pokedex's way back, shortened where the core's does not fit. */
+fun shortHint(hint: String) = if (hint == "touche pour revenir") "toucher: retour" else hint

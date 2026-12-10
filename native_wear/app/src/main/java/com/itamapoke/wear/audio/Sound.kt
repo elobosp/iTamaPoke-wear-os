@@ -51,9 +51,10 @@ class Sound(context: Context) {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(samples.size * 2)
             .build()
-        track.write(samples, 0, samples.size)
-        track.play()
-        playing.addLast(track)
+        runCatching {
+            track.write(samples, 0, samples.size)
+            track.play()
+        }.onSuccess { playing.addLast(track) }.onFailure { track.release() }
     }
 
     fun release() {

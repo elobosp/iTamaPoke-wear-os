@@ -15,7 +15,8 @@ fun trimName(typed: String, maxBytes: Int): String {
     var bytes = 0
     var letters = 0
     var i = 0
-    val name = typed.trim()
+    // A leading star is how the core marks a shiny.
+    val name = typed.trim().trimStart { it == '*' || it.isWhitespace() }
     while (i < name.length && letters < MAX_LETTERS) {
         val point = name.codePointAt(i)
         i += Character.charCount(point)

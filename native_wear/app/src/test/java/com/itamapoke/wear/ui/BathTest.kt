@@ -30,4 +30,13 @@ class BathTest {
     }
 
     @Test fun without_a_bath_nothing_finishes() = assertFalse(bath.finished(10_000))
+
+    @Test fun leaving_finishes_a_bath_once() {
+        val bath = Bath { 0 }
+        assertFalse(bath.flush())
+        bath.start(0, 233f)
+        assertTrue(bath.flush())
+        assertFalse(bath.flush())
+        assertFalse(bath.finished(BATH_MS + 1))
+    }
 }
