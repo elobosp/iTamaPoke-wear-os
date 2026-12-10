@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,9 @@ import com.itamapoke.wear.audio.Sound
 import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.battle.NativeBattle
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.download.ContentWorker
+import com.itamapoke.wear.download.Download
+import com.itamapoke.wear.download.DownloadState
 import com.itamapoke.wear.dex.Pokedex
 import com.itamapoke.wear.game.Game
 import com.itamapoke.wear.games.Arcade
@@ -106,6 +110,10 @@ fun PetScene(
         )
     }
     val view = LocalView.current
+    val download by remember { ContentWorker.state(view.context) }
+        .collectAsState(DownloadState(Download.Idle))
+    // New files are on disk: forget the sprites that were missing.
+    LaunchedEffect(download.kind) { if (download.kind == Download.Done) mons.clearCache() }
     val tutorial = remember {
         val prefs = view.context.getSharedPreferences("settings", 0)
         Tutorial(
@@ -230,6 +238,14 @@ fun PetScene(
 
         override fun toggleNotices() {
             notices.toggle()
+            changed(TAP)
+        }
+
+        override fun download() = download
+
+        override fun toggleDownload() {
+            val busy = download.kind == Download.Waiting || download.kind == Download.Running
+            if (busy) ContentWorker.stop(view.context) else ContentWorker.start(view.context)
             changed(TAP)
         }
 

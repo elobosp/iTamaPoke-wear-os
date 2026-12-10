@@ -3,6 +3,7 @@
 package com.itamapoke.wear.panel
 
 import com.itamapoke.wear.audio.SoundMode
+import com.itamapoke.wear.download.DownloadState
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.ui.LANGUAGE_CODES
 import com.itamapoke.wear.ui.Tone
@@ -44,6 +45,10 @@ interface PanelActions {
     /** Notices with the app closed. */
     fun noticesOn(): Boolean
     fun toggleNotices()
+
+    /** Sprites, cries and texts fetched onto the watch. */
+    fun download(): DownloadState
+    fun toggleDownload()
 
     /** Shows the gesture tutorial again. */
     fun help()
@@ -339,6 +344,11 @@ private fun settings(ui: PanelActions) = PanelContent(
             yesNo(ui.noticesOn(), Core.tp_language()),
             Tone.Neutral,
         ) { ui.toggleNotices() },
+        Row(
+            contentTitle(Core.tp_language()),
+            ui.download().let { downloadValue(it.kind, it.percent, Core.tp_language()) },
+            Tone.Neutral,
+        ) { ui.toggleDownload() },
         Row(helpLabel(Core.tp_language()), tone = Tone.Neutral) { ui.help() },
     ),
 )

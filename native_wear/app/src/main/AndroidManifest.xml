@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Vibration only: the player's mons/ files are read from this app's own
          external files dir, which needs no permission. -->
@@ -8,6 +9,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- One notice when the pet needs care and the app is closed. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- For the content the player asks the watch to download. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature android:name="android.hardware.type.watch" />
 
     <application
@@ -16,6 +21,10 @@
         android:label="iTamaPoke"
         android:theme="@style/Theme.Wear">
         <uses-library android:name="com.google.android.wearable" android:required="false" />
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
         <!-- Runs without a paired phone. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
         <activity

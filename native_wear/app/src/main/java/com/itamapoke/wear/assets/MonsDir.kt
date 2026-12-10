@@ -5,6 +5,16 @@ import com.itamapoke.wear.dex.Thumbs
 import com.itamapoke.wear.dex.parseEntries
 import java.io.File
 
+/** Where new files belong: beside the ones pushed straight into [root], or
+ *  else in mons/. A new mons/ next to the former would hide them. */
+fun monsWriteDir(root: File): File {
+    val mons = File(root, "mons")
+    val pushedIntoRoot = !mons.isDirectory && root.list()?.any {
+        it.endsWith(".bin") || it.startsWith("psnd") || it.startsWith("dex_entries")
+    } == true
+    return if (pushedIntoRoot) root else mons.apply { mkdirs() }
+}
+
 class MonsDir(private val root: File, private val cacheSize: Int = 24) {
     // Access order, so the least recently drawn species goes first. A null
     // value remembers a miss: this is called every frame.
