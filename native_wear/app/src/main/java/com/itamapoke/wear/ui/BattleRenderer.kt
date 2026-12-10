@@ -63,7 +63,8 @@ private fun PetRenderer.drawBattleMoves(c: Canvas, night: Boolean, encounter: En
     if (message.isNotEmpty()) {
         write(c, TextSlot.BattleMessage, message, night, plate = true)
         val damage = Core.tp_battle_last_enemy_damage()
-        if (damage > 0) write(c, TextSlot.BattleHurt, "-$damage", color = Palette.barBad, plate = true)
+        // What our side just lost, so it sits over our side.
+        if (damage > 0) chip(c, TextSlot.BattleHurt, Tone.Danger, "-$damage")
     }
     write(c, TextSlot.BattleRound, Core.tp_battle_round_label(), night, plate = true)
     if (encounter.step == BattleStep.Attack) {
@@ -84,10 +85,7 @@ private fun PetRenderer.drawBattleMoves(c: Canvas, night: Boolean, encounter: En
 private fun PetRenderer.drawBattleResult(c: Canvas, night: Boolean, encounter: Encounter) {
     val won = Core.tp_battle_player_won() != 0
     write(c, TextSlot.BattleRounds, Core.tp_battle_rounds_line(), night, plate = true)
-    write(
-        c, TextSlot.BattleResult, Core.tp_battle_result_text(),
-        color = if (won) Palette.barOk else Palette.barBad, plate = true,
-    )
+    chip(c, TextSlot.BattleResult, if (won) Tone.Ok else Tone.Danger, Core.tp_battle_result_text())
     write(c, TextSlot.BattleDamage, Core.tp_battle_damage_line(), night, plate = true)
     val extra = when {
         Core.tp_battle_catch_done() != 0 && Core.tp_battle_catch_tried() != 0 ->
@@ -132,6 +130,12 @@ private fun PetRenderer.button(
         )
     }
     write(c, slot, label, color = tone.text)
+}
+
+private fun PetRenderer.chip(c: Canvas, slot: TextSlot, tone: Tone, value: String) {
+    val half = Layout.textSize(slot.role) / 2 + 4
+    roundRect(c, slot.left, slot.cy - half, slot.maxWidth, half * 2, 12f, tone.fill)
+    write(c, slot, value, color = tone.text)
 }
 
 private fun PetRenderer.hpBar(c: Canvas, left: Float, hp: Int, max: Int, color: Int) {

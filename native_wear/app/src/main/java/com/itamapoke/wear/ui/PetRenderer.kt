@@ -148,7 +148,9 @@ class PetRenderer(internal val mons: MonsDir) {
             if (!sleeping || action == Action.Light) {
                 drawIcon(c, iconOf(action), action.x - 16f, action.y - 16f, 2f)
             }
-            if (!ui.feedOpen && action.ordinal == focused) {
+            // One ring at a time: a menu or an invitation on top has its own.
+            val covered = ui.feedOpen || ui.encounter.step != null
+            if (!covered && action.ordinal == focused) {
                 outline(c, left - 3f, top - 3f, half * 2 + 6f, half * 2 + 6f, 16f, ink, 6f)
             }
         }
@@ -244,7 +246,8 @@ class PetRenderer(internal val mons: MonsDir) {
                 )
             }
             Dialog.Runaway -> {
-                title = Core.tp_runaway_button_text()
+                // The big button only states how it feels; yes and no need a question.
+                title = Core.tp_release_question()
                 answers = listOf(
                     Core.tp_yes_text() to Tone.Danger,
                     Core.tp_no_text() to Tone.Neutral,

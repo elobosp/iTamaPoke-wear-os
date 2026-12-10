@@ -1,5 +1,6 @@
 package com.itamapoke.wear.ui
 
+import com.itamapoke.wear.battle.BattleButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,6 +57,13 @@ class LayoutTest {
         for (slot in TextSlot.values()) {
             assertTrue("$slot", slot.maxWidth >= slot.minChars * 0.6f * Layout.minTextUnits)
         }
+    }
+
+    @Test fun the_battle_result_does_not_run_into_its_buttons() {
+        val slot = TextSlot.BattleExtra
+        val plateBottom = slot.cy + Layout.textSize(slot.role) / 2 + 4
+        assertTrue("$plateBottom", plateBottom <= BattleButton.Ok.top)
+        assertTrue("$plateBottom", plateBottom <= BattleButton.Catch.top)
     }
 
     @Test fun food_menu_columns() {
