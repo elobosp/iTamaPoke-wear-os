@@ -54,6 +54,7 @@ import com.itamapoke.wear.panel.PanelActions
 import com.itamapoke.wear.panel.Panels
 import com.itamapoke.wear.panel.Screen
 import com.itamapoke.wear.panel.panelContent
+import com.itamapoke.wear.notify.NoticeSettings
 import com.itamapoke.wear.panel.typedNickname
 import com.itamapoke.wear.tutorial.Tutorial
 import java.util.Calendar
@@ -78,6 +79,7 @@ fun PetScene(
     sound: Sound,
     cry: CryPlayer,
     ambient: AmbientState,
+    notices: NoticeSettings,
 ) {
     val sfx: (Int) -> Unit = sound::play
     val renderer = remember(mons) { PetRenderer(mons) }
@@ -222,6 +224,13 @@ fun PetScene(
             RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(field))
             // A watch without a text input screen is no reason to crash.
             runCatching { askName.launch(intent) }.onFailure { deny() }
+        }
+
+        override fun noticesOn() = notices.on
+
+        override fun toggleNotices() {
+            notices.toggle()
+            changed(TAP)
         }
 
         override fun help() {
@@ -414,6 +423,8 @@ fun PetScene(
     }
     // The bezel only reports to a focused node.
     LaunchedEffect(Unit) { requester.requestFocus() }
+    // After the tutorial, so the system's question does not cover it.
+    LaunchedEffect(tutorial.open) { if (!tutorial.open) notices.askOnce() }
 
     // The watch only hands apps its lower button (Back), and the bezel has
     // no click: the button confirms, twice in a menu goes back. Leaving is

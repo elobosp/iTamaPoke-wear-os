@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Below this the core calls the pet sad. */
-private const val LOW = 25
+internal const val LOW = 25
 
 private val SHIFTS = listOf(
     0f to 0f, 6f to 0f, 6f to 6f, 0f to 6f, -6f to 6f, -6f to 0f, -6f to -6f, 0f to -6f,

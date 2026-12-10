@@ -41,6 +41,10 @@ interface PanelActions {
     fun cycleSound()
     fun cycleLanguage()
 
+    /** Notices with the app closed. */
+    fun noticesOn(): Boolean
+    fun toggleNotices()
+
     /** Shows the gesture tutorial again. */
     fun help()
 }
@@ -330,6 +334,11 @@ private fun settings(ui: PanelActions) = PanelContent(
             LANGUAGE_CODES.getOrElse(Core.tp_language()) { "?" },
             Tone.Neutral,
         ) { ui.cycleLanguage() },
+        Row(
+            noticesTitle(Core.tp_language()),
+            yesNo(ui.noticesOn(), Core.tp_language()),
+            Tone.Neutral,
+        ) { ui.toggleNotices() },
         Row(helpLabel(Core.tp_language()), tone = Tone.Neutral) { ui.help() },
     ),
 )

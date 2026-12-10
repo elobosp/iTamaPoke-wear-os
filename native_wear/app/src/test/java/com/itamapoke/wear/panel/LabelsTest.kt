@@ -40,4 +40,10 @@ class LabelsTest {
         }
         assertEquals("OFF", soundValue(SoundMode.Silent, 99))
     }
+
+    @Test fun notices_read_yes_or_no() {
+        assertEquals("AVISOS", noticesTitle(0))
+        assertEquals("SÍ", yesNo(true, 0))
+        assertEquals("NO", yesNo(false, 99))
+    }
 }

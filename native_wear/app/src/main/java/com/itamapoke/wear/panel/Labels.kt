@@ -35,6 +35,17 @@ fun soundTitle(language: Int) = SOUND.getOrElse(language) { SOUND[1] }
 fun soundValue(mode: SoundMode, language: Int) =
     SOUND_VALUES.getOrElse(language) { SOUND_VALUES[1] }[mode.ordinal]
 
+private val NOTICES = listOf(
+    "AVISOS", "NOTICES", "ALERTES", "MELDUNGEN", "AVVISI", "AVISOS", "알림", "NOTICES",
+)
+private val YES = listOf("SÍ", "YES", "OUI", "JA", "SÌ", "SIM", "켜짐", "YES")
+private val NO = listOf("NO", "NO", "NON", "NEIN", "NO", "NÃO", "꺼짐", "NO")
+
+fun noticesTitle(language: Int) = NOTICES.getOrElse(language) { NOTICES[1] }
+
+fun yesNo(yes: Boolean, language: Int) =
+    (if (yes) YES else NO).let { it.getOrElse(language) { _ -> it[1] } }
+
 private val HELP = listOf(
     "AYUDA", "HELP", "AIDE", "HILFE", "AIUTO", "AJUDA", "도움말", "HELP",
 )
