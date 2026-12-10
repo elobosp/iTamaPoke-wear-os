@@ -128,7 +128,7 @@ class PetRenderer(private val mons: MonsDir) {
                 drawIcon(c, iconOf(action), action.x - 16f, action.y - 16f, 2f)
             }
             if (!ui.feedOpen && action.ordinal == ui.focus) {
-                outline(c, left - 6f, top - 6f, half * 2 + 12f, half * 2 + 12f, 18f, ink, 6f)
+                outline(c, left - 3f, top - 3f, half * 2 + 6f, half * 2 + 6f, 16f, ink, 6f)
             }
         }
 

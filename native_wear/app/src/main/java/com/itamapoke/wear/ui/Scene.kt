@@ -147,7 +147,8 @@ object Scene {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     // Rectangles abut (sky bands); once scaled to the screen, antialiased
     // edges would leave a faint seam between each pair.
-    private val hardPaint = Paint().apply { isAntiAlias = false }  // Paint() has it on by default
+    // Lazy: unit tests load Scene without a real Paint behind it.
+    private val hardPaint by lazy { Paint().apply { isAntiAlias = false } }  // on by default
     private val path = Path()
 
     /** Fills the 466x466 scene; the caller has already scaled [c] to that. */

@@ -14,7 +14,7 @@ object TP {
     const val horizon = 232f
     const val btnHalf = 26f
 
-    const val panelTop = 308f
+    const val panelTop = 305f
     const val barWidth = 100f
     const val barHeight = 18f
 
@@ -57,10 +57,10 @@ enum class TextSlot(
     StarterTitle(93f, 66f, 280f, TextRole.Title, 16),
     Generation(173f, 100f, 120f, TextRole.Hint, 6),
     Language(314f, 101f, 76f, TextRole.ButtonLabel, 4),
-    BarTopLeft(62f, 324f, 56f, TextRole.Label, 3),
-    BarTopRight(240f, 324f, 56f, TextRole.Label, 3),
-    BarBottomLeft(62f, 351f, 56f, TextRole.Label, 3),
-    BarBottomRight(240f, 351f, 56f, TextRole.Label, 3),
+    BarTopLeft(62f, 319f, 56f, TextRole.Label, 3),
+    BarTopRight(240f, 319f, 56f, TextRole.Label, 3),
+    BarBottomLeft(62f, 345f, 56f, TextRole.Label, 3),
+    BarBottomRight(240f, 345f, 56f, TextRole.Label, 3),
     Starter0(152f, 156f, 238f, TextRole.Status, 10),
     Starter1(152f, 242f, 238f, TextRole.Status, 10),
     Starter2(152f, 328f, 238f, TextRole.Status, 10),
