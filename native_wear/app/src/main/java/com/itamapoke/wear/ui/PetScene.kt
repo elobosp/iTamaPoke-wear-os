@@ -42,19 +42,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     var frameMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var menuUntil by remember { mutableLongStateOf(0L) }
     val requester = remember { FocusRequester() }
-
-    LaunchedEffect(game) {
-        while (true) {
-            withFrameMillis { }
-            val now = SystemClock.elapsedRealtime()
-            if (now - frameMs >= FRAME_MS) {
-                game.frame(now)
-                frameMs = now
-            }
-        }
-    }
-    // The bezel only reports to a focused node.
-    LaunchedEffect(Unit) { requester.requestFocus() }
+    val clicks = remember { ButtonClicks() }
 
     fun run(command: Command) {
         when (command) {
@@ -87,10 +75,25 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
         }
     }
 
+    LaunchedEffect(game) {
+        while (true) {
+            withFrameMillis { }
+            val now = SystemClock.elapsedRealtime()
+            if (now - frameMs >= FRAME_MS) {
+                game.frame(now)
+                frameMs = now
+                clicks.due(now)?.let { run(it) }
+            }
+        }
+    }
+    // The bezel only reports to a focused node.
+    LaunchedEffect(Unit) { requester.requestFocus() }
+
     // The watch only hands apps its lower button (Back), and the bezel has
-    // no click: the button confirms. Leaving is the upper (Home) button.
+    // no click: the button confirms, twice in a menu goes back. Leaving is
+    // the upper (Home) button.
     BackHandler {
-        run(
+        val confirm =
             if (Core.tp_awaiting_starter() != 0) {
                 starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
             } else {
@@ -101,8 +104,11 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                     focused = Action.values()[focus.index],
                     focusedFood = foodFocus.index,
                 )
-            },
-        )
+            }
+        val now = SystemClock.elapsedRealtime()
+        val inMenu = frameMs < menuUntil
+        if (inMenu) menuUntil = frameMs + MENU_MS  // still choosing
+        clicks.press(now, inMenu, confirm)?.let { run(it) }
     }
 
     Canvas(
@@ -110,6 +116,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             .fillMaxSize()
             .onRotaryScrollEvent {
                 val delta = it.verticalScrollPixels
+                clicks.cancel()
                 when {
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
                     frameMs < menuUntil -> {
@@ -124,6 +131,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             .focusable()
             .pointerInput(game) {
                 detectTapGestures { at ->
+                    clicks.cancel()
                     val unit = minOf(size.width, size.height) / TP.screen
                     val x = at.x / unit
                     val y = at.y / unit
