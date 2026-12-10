@@ -16,32 +16,42 @@ sealed interface Command {
 }
 
 object Taps {
-    /** [focused] and [focusedFood] are what the bezel is showing, if anything. */
-    fun idle(
-        x: Float,
-        y: Float,
-        isEgg: Boolean,
-        sleeping: Boolean,
-        feedOpen: Boolean,
-        focused: Action? = null,
-        focusedFood: Int? = null,
-    ): Command {
+    fun idle(x: Float, y: Float, isEgg: Boolean, sleeping: Boolean, feedOpen: Boolean): Command {
         if (feedOpen) {
-            val food = Layout.foodAt(x, y) ?: focusedFood ?: return Command.CloseMenu
-            return if (food == 3) Command.FeedCandy else Command.FeedBerry(food)
+            val food = Layout.foodAt(x, y) ?: return Command.CloseMenu
+            return food(food)
         }
         if (isEgg) return Command.TapEgg
-        (Layout.hitTest(x, y) ?: focused)?.let { action ->
-            if (sleeping && action != Action.Light) return Command.None
-            return when (action) {
-                Action.Feed -> Command.OpenFeed
-                Action.Play -> Command.None  // the minigames are milestone 3
-                Action.Light -> Command.ToggleLight
-                Action.Clean -> Command.Clean
-            }
+        Layout.hitTest(x, y)?.let { action ->
+            return if (sleeping && action != Action.Light) Command.None else of(action)
         }
         val onPet = x > 110f && x < 356f && y > 95f && y < 310f
         return if (onPet) Command.Caress else Command.None
+    }
+
+    /** The watch's lower button: the click the bezel does not have. Asleep,
+     *  waking is the only thing there is to do. */
+    fun confirm(
+        isEgg: Boolean,
+        sleeping: Boolean,
+        feedOpen: Boolean,
+        focused: Action,
+        focusedFood: Int,
+    ): Command = when {
+        feedOpen -> food(focusedFood)
+        isEgg -> Command.TapEgg
+        sleeping -> Command.ToggleLight
+        else -> of(focused)
+    }
+
+    private fun food(column: Int) =
+        if (column == 3) Command.FeedCandy else Command.FeedBerry(column)
+
+    private fun of(action: Action) = when (action) {
+        Action.Feed -> Command.OpenFeed
+        Action.Play -> Command.None  // the minigames are milestone 3
+        Action.Light -> Command.ToggleLight
+        Action.Clean -> Command.Clean
     }
 
     fun starter(x: Float, y: Float, page: Int, count: Int): Command {

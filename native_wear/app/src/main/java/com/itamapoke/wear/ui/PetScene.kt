@@ -11,9 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,12 +35,12 @@ private const val SWIPE_UNITS = 80f
 @Composable
 fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     val renderer = remember(mons) { PetRenderer(mons) }
-    val cursor = remember(focus) { BezelCursor(focus) }
-    val foodCursor = remember { BezelCursor(FocusRing(4, focus.stepPx)) }
-    val pageTurner = remember { FocusRing(3, focus.stepPx) }
+    val foodFocus = remember { FocusRing(4, focus.stepPx) }
+    val starters = remember {
+        StarterCursor(FocusRing(Core.tp_starter_count(), focus.stepPx))
+    }
     var frameMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var menuUntil by remember { mutableLongStateOf(0L) }
-    var page by remember { mutableIntStateOf(0) }
     val requester = remember { FocusRequester() }
 
     LaunchedEffect(game) {
@@ -55,10 +53,6 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             }
         }
     }
-    // Back goes up one level: out of the food menu before out of the app.
-    val menuOpen by remember { derivedStateOf { frameMs < menuUntil } }
-    BackHandler(enabled = menuOpen) { menuUntil = 0 }
-
     // The bezel only reports to a focused node.
     LaunchedEffect(Unit) { requester.requestFocus() }
 
@@ -75,10 +69,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                 game.saveNow(SystemClock.elapsedRealtime())
             }
             Command.OpenFeed -> {
-                foodCursor.ring.reset()
-                foodCursor.hide()
-                // Opened with the bezel: keep going with the bezel.
-                if (cursor.focused(frameMs) == Action.Feed.ordinal) foodCursor.show(frameMs)
+                foodFocus.reset()
                 menuUntil = frameMs + MENU_MS
             }
             Command.CloseMenu -> menuUntil = 0
@@ -96,8 +87,22 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
         }
     }
 
-    fun turnPage(delta: Int) {
-        page = Taps.page(page, delta, Core.tp_starter_count())
+    // The watch only hands apps its lower button (Back), and the bezel has
+    // no click: the button confirms. Leaving is the upper (Home) button.
+    BackHandler {
+        run(
+            if (Core.tp_awaiting_starter() != 0) {
+                starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
+            } else {
+                Taps.confirm(
+                    isEgg = Core.tp_is_egg() != 0,
+                    sleeping = Core.tp_sleeping() != 0,
+                    feedOpen = frameMs < menuUntil,
+                    focused = Action.values()[focus.index],
+                    focusedFood = foodFocus.index,
+                )
+            },
+        )
     }
 
     Canvas(
@@ -106,12 +111,12 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             .onRotaryScrollEvent {
                 val delta = it.verticalScrollPixels
                 when {
-                    Core.tp_awaiting_starter() != 0 -> turnPage(pageTurner.onRotary(delta))
+                    Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
                     frameMs < menuUntil -> {
-                        foodCursor.rotate(delta, frameMs)
+                        foodFocus.onRotary(delta)
                         menuUntil = frameMs + MENU_MS  // still choosing
                     }
-                    else -> cursor.rotate(delta, frameMs)
+                    else -> focus.onRotary(delta)
                 }
                 true
             }
@@ -124,15 +129,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                     val y = at.y / unit
                     run(
                         if (Core.tp_awaiting_starter() != 0) {
-                            Taps.starter(x, y, page, Core.tp_starter_count())
+                            Taps.starter(x, y, starters.page, Core.tp_starter_count())
                         } else {
                             Taps.idle(
                                 x, y,
                                 isEgg = Core.tp_is_egg() != 0,
                                 sleeping = Core.tp_sleeping() != 0,
                                 feedOpen = frameMs < menuUntil,
-                                focused = cursor.focused(frameMs)?.let { Action.values()[it] },
-                                focusedFood = foodCursor.focused(frameMs),
                             )
                         },
                     )
@@ -145,7 +148,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
                     onDragEnd = {
                         val units = dragged / (size.width / TP.screen)
                         if (Core.tp_awaiting_starter() != 0 && kotlin.math.abs(units) > SWIPE_UNITS) {
-                            turnPage(if (units < 0) 1 else -1)
+                            val step = if (units < 0) 1 else -1
+                            starters.showPage(
+                                Taps.page(starters.page, step, Core.tp_starter_count()),
+                            )
                         }
                     },
                 ) { _, amount -> dragged += amount }
@@ -153,7 +159,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
     ) {
         // Reading frameMs here is what makes each tick repaint.
         val now = frameMs
-        val ui = SceneUi(cursor.focused(now), now < menuUntil, foodCursor.focused(now), page)
+        val ui = SceneUi(
+            focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
+        )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
             val canvas = it.nativeCanvas

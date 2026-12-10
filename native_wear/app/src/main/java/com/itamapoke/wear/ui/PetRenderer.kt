@@ -15,11 +15,11 @@ import com.itamapoke.wear.core.Core
 
 /** Screen state the core knows nothing about. */
 data class SceneUi(
-    /** What the bezel is pointing at; null while it is not in use. */
-    val focus: Int?,
+    val focus: Int,
     val feedOpen: Boolean,
-    val foodFocus: Int?,
+    val foodFocus: Int,
     val starterPage: Int,
+    val starterSelected: Int?,
 )
 
 /** In the order tp_set_language takes them. */
@@ -46,10 +46,10 @@ class PetRenderer(private val mons: MonsDir) {
     private val icons = HashMap<PixelIcon, Bitmap>()
 
     fun draw(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
-        if (Core.tp_awaiting_starter() != 0) drawStarters(c, ui.starterPage) else drawIdle(c, nowMs, hour, ui)
+        if (Core.tp_awaiting_starter() != 0) drawStarters(c, ui.starterPage, ui.starterSelected) else drawIdle(c, nowMs, hour, ui)
     }
 
-    private fun drawStarters(c: Canvas, page: Int) {
+    private fun drawStarters(c: Canvas, page: Int, selected: Int?) {
         c.drawColor(Palette.bgDay)
         write(c, TextSlot.StarterTitle, Core.tp_choose_starter_title())
         val language = Core.tp_language()
@@ -67,6 +67,12 @@ class PetRenderer(private val mons: MonsDir) {
             roundRect(c, TP.rowLeft, top, TP.rowWidth, TP.rowHeight, 14f, Palette.white)
             val accent = rgb565ToArgb(Core.tp_dex_accent(dex))
             outline(c, TP.rowLeft, top, TP.rowWidth, TP.rowHeight, 14f, accent, 4f)
+            if (selected == first + row) {
+                outline(
+                    c, TP.rowLeft - 5f, top - 5f, TP.rowWidth + 10f, TP.rowHeight + 10f,
+                    18f, Palette.ink, 6f,
+                )
+            }
             drawThumb(c, mons.sprite(dex, false), 80f, top + 4f, 64f)
             write(c, starterSlots[row], Core.tp_dex_name(dex), centred = false)
         }
@@ -120,6 +126,8 @@ class PetRenderer(private val mons: MonsDir) {
         drawBar(c, TextSlot.BarBottomRight, 3, Core.tp_hygiene(), night)
 
         val half = TP.btnHalf
+        // Asleep the button can only wake, so the ring says so.
+        val focused = if (sleeping) Action.Light.ordinal else ui.focus
         for (action in Action.values()) {
             val left = action.x - half
             val top = action.y - half
@@ -128,7 +136,7 @@ class PetRenderer(private val mons: MonsDir) {
             if (!sleeping || action == Action.Light) {
                 drawIcon(c, iconOf(action), action.x - 16f, action.y - 16f, 2f)
             }
-            if (!ui.feedOpen && action.ordinal == ui.focus) {
+            if (!ui.feedOpen && action.ordinal == focused) {
                 outline(c, left - 3f, top - 3f, half * 2 + 6f, half * 2 + 6f, 16f, ink, 6f)
             }
         }
@@ -230,14 +238,13 @@ class PetRenderer(private val mons: MonsDir) {
         }
     }
 
-    private fun drawFeedMenu(c: Canvas, focus: Int?) {
+    private fun drawFeedMenu(c: Canvas, focus: Int) {
         val width = 4 * TP.foodColumn
         roundRect(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.white)
         outline(c, TP.foodLeft, TP.foodTop, width, TP.foodHeight, 14f, Palette.ink, 2f)
         (Icons.berries + Icons.candy).forEachIndexed { i, icon ->
             drawIcon(c, icon, TP.foodLeft + 9f + i * TP.foodColumn, TP.foodTop + 8f, 3f)
         }
-        if (focus == null) return
         outline(
             c, TP.foodLeft + focus * TP.foodColumn + 3f, TP.foodTop + 3f,
             TP.foodColumn - 6f, TP.foodHeight - 6f, 10f, Palette.ink, 5f,

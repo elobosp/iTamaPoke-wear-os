@@ -39,25 +39,31 @@ class TapsTest {
         assertEquals(Command.None, idle(40f, 200f))
     }
 
-    // With the bezel's focus showing, a tap anywhere off the buttons confirms it.
-    @Test fun a_tap_off_the_buttons_confirms_the_focused_action() {
-        assertEquals(Command.Clean, Taps.idle(233f, 200f, false, false, false, focused = Action.Clean))
-        assertEquals(Command.OpenFeed, Taps.idle(40f, 150f, false, false, false, focused = Action.Feed))
+    // The watch's lower button is the bezel's click.
+    private fun confirm(
+        focused: Action, egg: Boolean = false, sleeping: Boolean = false,
+        feed: Boolean = false, food: Int = 0,
+    ) = Taps.confirm(egg, sleeping, feed, focused, food)
+
+    @Test fun the_button_does_what_the_focused_button_does() {
+        assertEquals(Command.OpenFeed, confirm(Action.Feed))
+        assertEquals(Command.None, confirm(Action.Play))
+        assertEquals(Command.ToggleLight, confirm(Action.Light))
+        assertEquals(Command.Clean, confirm(Action.Clean))
     }
 
-    @Test fun tapping_a_button_wins_over_the_focus() =
-        assertEquals(Command.ToggleLight, Taps.idle(264f, 404f, false, false, false, focused = Action.Clean))
-
-    @Test fun asleep_the_focus_cannot_do_what_a_tap_cannot() {
-        assertEquals(Command.None, Taps.idle(233f, 200f, false, true, false, focused = Action.Clean))
-        assertEquals(Command.ToggleLight, Taps.idle(233f, 200f, false, true, false, focused = Action.Light))
+    @Test fun asleep_the_button_wakes_whatever_was_focused() {
+        assertEquals(Command.ToggleLight, confirm(Action.Feed, sleeping = true))
+        assertEquals(Command.ToggleLight, confirm(Action.Clean, sleeping = true))
     }
 
-    @Test fun in_the_food_menu_a_tap_off_it_eats_the_focused_food() {
-        assertEquals(Command.FeedBerry(1), Taps.idle(233f, 150f, false, false, true, focusedFood = 1))
-        assertEquals(Command.FeedCandy, Taps.idle(233f, 150f, false, false, true, focusedFood = 3))
-        assertEquals(Command.FeedBerry(0), Taps.idle(110f, 300f, false, false, true, focusedFood = 3))
+    @Test fun in_the_food_menu_the_button_eats_the_focused_food() {
+        assertEquals(Command.FeedBerry(1), confirm(Action.Feed, feed = true, food = 1))
+        assertEquals(Command.FeedCandy, confirm(Action.Feed, feed = true, food = 3))
     }
+
+    @Test fun on_an_egg_the_button_taps_the_egg() =
+        assertEquals(Command.TapEgg, confirm(Action.Feed, egg = true))
 
     @Test fun starter_rows_choose_the_slot_on_the_current_page() {
         assertEquals(Command.ChooseStarter(0), Taps.starter(233f, 150f, page = 0, count = 9))
