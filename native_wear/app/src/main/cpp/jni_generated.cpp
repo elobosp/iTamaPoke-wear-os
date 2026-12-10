@@ -6,6 +6,7 @@
 extern "C" {
 void tp_seed_random(uint32_t seed);
 void tp_tick(uint32_t nowMs);
+void tp_resume(uint32_t nowMs);
 const char *tp_debug_status();
 int tp_is_egg();
 int tp_species_id();
@@ -338,6 +339,10 @@ Java_com_itamapoke_wear_core_Core_tp_1seed_1random(JNIEnv *env, jobject, jint se
 extern "C" JNIEXPORT void JNICALL
 Java_com_itamapoke_wear_core_Core_tp_1tick(JNIEnv *env, jobject, jint nowMs) {
   tp_tick(static_cast<uint32_t>(nowMs));
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_itamapoke_wear_core_Core_tp_1resume(JNIEnv *env, jobject, jint nowMs) {
+  tp_resume(static_cast<uint32_t>(nowMs));
 }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_itamapoke_wear_core_Core_tp_1debug_1status(JNIEnv *env, jobject) {

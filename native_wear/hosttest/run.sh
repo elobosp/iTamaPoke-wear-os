@@ -9,6 +9,7 @@ OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
 "$CXX" -std=c++17 \
+  -include native_wear/hosttest/fake_time.h \
   -I native_wear/core/shim -I upstream-expanded -I browser_ver/core \
   -I browser_ver/core/shim -I Sources/Core \
   native_wear/hosttest/core_test.cpp \
@@ -19,3 +20,5 @@ trap 'rm -rf "$OUT"' EXIT
 
 "$OUT/core_test" write "$OUT/save.bin"
 "$OUT/core_test" read "$OUT/save.bin"
+"$OUT/core_test" away "$OUT/away.bin"
+"$OUT/core_test" back "$OUT/away.bin"

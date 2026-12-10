@@ -61,11 +61,11 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing) {
             Command.NextLanguage -> Core.tp_set_language((Core.tp_language() + 1) % LANGUAGE_CODES.size)
             is Command.ChooseStarter -> {
                 Core.tp_choose_starter(Core.tp_starter_dex(command.slot))
-                game.saveNow()  // once only: do not wait for the autosave
+                game.saveNow(SystemClock.elapsedRealtime())  // once only: do not wait for the autosave
             }
             Command.TapEgg -> {
                 Core.tp_egg_tap()
-                game.saveNow()
+                game.saveNow(SystemClock.elapsedRealtime())
             }
             Command.OpenFeed -> {
                 foodFocus.reset()

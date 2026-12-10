@@ -14,6 +14,7 @@ private class RecordingCore : PetCore {
     override fun importState(data: ByteArray) { calls += "import"; state = data }
     override fun exportState(): ByteArray { calls += "export"; return state }
     override fun tick(nowMs: Int) { calls += "tick:$nowMs" }
+    override fun resume(nowMs: Int) { calls += "resume:$nowMs" }
 }
 
 class GameTest {
@@ -24,12 +25,12 @@ class GameTest {
     @Test fun start_imports_the_save_before_the_first_tick() {
         SaveStore(tmp.root).write(byteArrayOf(1))
         game().start(1000)
-        assertEquals(listOf("seed", "import", "tick:1000"), core.calls)
+        assertEquals(listOf("seed", "import", "resume:1000", "tick:1000"), core.calls)
     }
 
     @Test fun start_without_a_save_imports_nothing() {
         game().start(1000)
-        assertEquals(listOf("seed", "tick:1000"), core.calls)
+        assertEquals(listOf("seed", "resume:1000", "tick:1000"), core.calls)
     }
 
     @Test fun start_says_whether_there_was_nothing_to_load() {
@@ -42,7 +43,7 @@ class GameTest {
 
     @Test fun save_before_start_keeps_the_stored_save() {
         SaveStore(tmp.root).write(byteArrayOf(1))
-        game().saveNow()
+        game().saveNow(0)
         assertArrayEquals(byteArrayOf(1), SaveStore(tmp.root).read())
         assertEquals(emptyList<String>(), core.calls)
     }
@@ -71,8 +72,35 @@ class GameTest {
         val g = game()
         g.start(0)
         core.state = byteArrayOf(9)
-        g.pause()
+        g.pause(0)
         assertArrayEquals(byteArrayOf(9), SaveStore(tmp.root).read())
+    }
+
+    @Test fun a_frame_after_a_long_gap_resumes_before_ticking_and_saving() {
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.frame(200_000)
+        assertEquals(listOf("resume:200000", "tick:200000", "export"), core.calls)
+    }
+
+    @Test fun short_gaps_are_ordinary_play() {
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.frame(50)
+        g.frame(119_000)
+        assertEquals(0, core.calls.count { it.startsWith("resume") })
+    }
+
+    @Test fun saving_after_a_long_gap_catches_up_first() {
+        // Export stamps "current as of now": without catching up first the
+        // time away would be lost.
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.pause(500_000)
+        assertEquals(listOf("resume:500000", "export"), core.calls)
     }
 
     @Test fun start_twice_loads_only_once() {

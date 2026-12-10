@@ -7,6 +7,7 @@ object Core {
 
     external fun tp_seed_random(seed: Int)
     external fun tp_tick(nowMs: Int)
+    external fun tp_resume(nowMs: Int)
     external fun tp_debug_status(): String
     external fun tp_is_egg(): Int
     external fun tp_species_id(): Int

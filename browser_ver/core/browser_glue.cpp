@@ -105,6 +105,21 @@ void tp_tick(uint32_t nowMs) {
   gPet.update(g_millis);
 }
 
+// For a host that stopped calling tp_tick() for a long while but kept this
+// module alive (an Android app in the background): do what a fresh launch
+// does. Without it the same gap is walked twice -- syncClock() applies it with
+// the offline rules and then update() replays every minute of it live, with no
+// mercy floor and with neglect counting. begin() re-reads what the last
+// export stored and restarts the live-tick clock. Not called by the web build.
+EMSCRIPTEN_KEEPALIVE
+void tp_resume(uint32_t nowMs) {
+  g_millis = nowMs;
+  if (!gStarted) return;  // the first tick does all of this
+  gPet.begin();
+  gPet.syncClock((uint32_t)std::time(nullptr));
+  gLastClockSyncMs = nowMs;
+}
+
 // A minimal end-to-end smoke test for the very first WASM build: proves
 // pet.cpp/i18n.cpp/battle.cpp/dex.h link and run inside the module, without
 // yet wiring a real render loop or save round trip. Returns the active

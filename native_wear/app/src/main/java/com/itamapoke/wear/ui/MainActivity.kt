@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        game.pause()
+        game.pause(SystemClock.elapsedRealtime())
         super.onPause()
     }
 }

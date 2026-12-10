@@ -8,4 +8,5 @@ object NativeCore : PetCore {
     override fun importState(data: ByteArray) = CoreExtras.importState(data)
     override fun exportState(): ByteArray = CoreExtras.exportState()
     override fun tick(nowMs: Int) = Core.tp_tick(nowMs)
+    override fun resume(nowMs: Int) = Core.tp_resume(nowMs)
 }
