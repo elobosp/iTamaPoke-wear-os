@@ -11,6 +11,7 @@ private class FakeBattle : BattleCore {
     var done = false
     var catching = false
     var menu = false
+    var winning = false
     val performed = mutableListOf<BattleButton>()
 
     override fun promptActive() = prompt
@@ -25,7 +26,8 @@ private class FakeBattle : BattleCore {
             BattleButton.Fight -> { prompt = false; battle = true }
             BattleButton.Later -> prompt = false
             BattleButton.Attack -> menu = true
-            BattleButton.CloseAttacks, BattleButton.Quick, BattleButton.Heavy -> menu = false
+            BattleButton.CloseAttacks -> menu = false
+            BattleButton.Quick, BattleButton.Heavy -> { menu = false; done = winning }
             BattleButton.Catch, BattleButton.Leave -> catching = false
             BattleButton.Run, BattleButton.Ok -> { battle = false; done = false }
             else -> Unit
@@ -177,5 +179,37 @@ class EncounterTest {
         press()
         assertTrue(encounter.settling(now + 100))
         assertFalse(encounter.settling(now + 600))
+    }
+
+    @Test fun a_result_reached_by_acting_is_reported_once() {
+        fighting()
+        core.winning = true
+        press()
+        now += 1_000
+        assertFalse(encounter.takeOutcome())
+        press()  // the blow that ends it
+        assertEquals(BattleStep.Result, encounter.step)
+        assertTrue(encounter.takeOutcome())
+        assertFalse(encounter.takeOutcome())
+    }
+
+    @Test fun trying_to_catch_is_reported_again() {
+        fighting()
+        core.done = true
+        core.catching = true
+        settle()
+        assertTrue(encounter.takeOutcome())
+        press()
+        assertTrue(encounter.takeOutcome())
+    }
+
+    @Test fun closing_a_battle_guards_what_is_under_it() {
+        fighting()
+        assertFalse(encounter.justClosed(now))
+        core.done = true
+        settle()
+        press()
+        assertTrue(encounter.justClosed(now + 100))
+        assertFalse(encounter.justClosed(now + 600))
     }
 }

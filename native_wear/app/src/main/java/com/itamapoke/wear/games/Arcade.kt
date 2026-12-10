@@ -25,6 +25,9 @@ enum class GameKind(val left: Float, val top: Float, val width: Float, val heigh
 /** A game nobody touches stops holding the screen on after this. */
 private const val AWAKE_MS = 30_000L
 
+/** Input this soon after a result appears or goes was still meant for the game. */
+private const val SETTLE_MS = 700L
+
 /** Pads in the order a clockwise bezel visits them. */
 private val CLOCKWISE = intArrayOf(0, 1, 3, 2)
 
@@ -47,6 +50,8 @@ class Arcade(
 
     private var inputAt = 0L
     private var turned = false  // the bezel reports no time: tick stamps it
+    private var quietUntil = 0L
+    private var resultSeen = false
 
     /** A game someone is still playing, or a result still being read. */
     fun awake(nowMs: Long) = game?.let { it.over || nowMs - inputAt < AWAKE_MS } == true
@@ -59,9 +64,19 @@ class Arcade(
     val nested: Boolean
         get() = game.let { it == null || it.over || (it !is MemoGame && it !is TypeGame) }
 
+    /** True for input aimed at a game that has just ended; it goes on being
+     *  true until the hand pauses. */
+    fun swallow(nowMs: Long): Boolean {
+        noticeResult(nowMs)
+        if (nowMs >= quietUntil) return false
+        quietUntil = nowMs + SETTLE_MS
+        return true
+    }
+
     fun openMenu() {
         open = true
         game = null
+        quietUntil = 0
         menu.reset()
     }
 
@@ -96,13 +111,14 @@ class Arcade(
     fun press(nowMs: Long): Int? {
         if (!open) return null
         inputAt = nowMs
+        if (swallow(nowMs)) return null
         val current = game
         if (current == null) {
             start(GameKind.menu[menu.index], nowMs)
             return null
         }
         if (current.over) {
-            close()
+            dismiss(nowMs)
             return null
         }
         return when (current) {
@@ -115,6 +131,7 @@ class Arcade(
     fun tap(x: Float, y: Float, nowMs: Long): Int? {
         if (!open) return null
         inputAt = nowMs
+        if (swallow(nowMs)) return null
         val current = game
         if (current == null) {
             val picked = GameKind.menu.firstOrNull { it.contains(x, y) }
@@ -122,7 +139,7 @@ class Arcade(
             return null
         }
         if (current.over) {
-            close()
+            dismiss(nowMs)
             return null
         }
         return current.tap(x, y, nowMs)
@@ -135,11 +152,27 @@ class Arcade(
             turned = false
         }
         val sound = current.step(nowMs, dtMs)
-        if (current.done(nowMs)) close()
+        noticeResult(nowMs)
+        if (current.done(nowMs)) dismiss(nowMs)
         return sound
     }
 
+    private fun noticeResult(nowMs: Long) {
+        if (game?.over == true && !resultSeen) {
+            resultSeen = true
+            quietUntil = nowMs + SETTLE_MS
+        }
+    }
+
+    /** The result card goes, and what is under it is not to be touched yet. */
+    private fun dismiss(nowMs: Long) {
+        close()
+        quietUntil = nowMs + SETTLE_MS
+    }
+
     private fun start(picked: GameKind, nowMs: Long) {
+        resultSeen = false
+        quietUntil = 0
         kind = picked
         pads.reset()
         rows.reset()

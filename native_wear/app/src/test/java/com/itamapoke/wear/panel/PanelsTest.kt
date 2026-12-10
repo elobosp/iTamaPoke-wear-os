@@ -74,4 +74,25 @@ class PanelsTest {
         panels.close()
         assertTrue(!panels.isOpen)
     }
+
+    @Test fun a_screen_that_changes_state_lands_on_a_harmless_row() {
+        panels.open(Screen.Expedition)
+        panels.fit(8, state = 1, rest = 0)
+        panels.select(1)
+        panels.fit(8, state = 1, rest = 0)
+        assertEquals(1, panels.selected)
+        panels.fit(8, state = 0, rest = 3)
+        assertEquals(3, panels.selected)
+    }
+
+    @Test fun the_first_look_at_a_screen_keeps_its_selection() {
+        panels.open(Screen.Expedition)
+        panels.fit(8, state = 1, rest = 0)
+        panels.push(Screen.TrainChoice)
+        panels.fit(3)
+        panels.back()
+        panels.select(2)
+        panels.fit(8, state = 0, rest = 3)
+        assertEquals(2, panels.selected)
+    }
 }

@@ -38,7 +38,6 @@ import androidx.wear.input.RemoteInputIntentHelper
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.audio.CryPlayer
 import com.itamapoke.wear.audio.Sound
-import com.itamapoke.wear.battle.BattleStep
 import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.battle.NativeBattle
 import com.itamapoke.wear.core.Core
@@ -51,7 +50,7 @@ import com.itamapoke.wear.panel.PanelActions
 import com.itamapoke.wear.panel.Panels
 import com.itamapoke.wear.panel.Screen
 import com.itamapoke.wear.panel.panelContent
-import com.itamapoke.wear.panel.trimName
+import com.itamapoke.wear.panel.typedNickname
 import java.util.Calendar
 import kotlin.random.Random
 import kotlinx.coroutines.withTimeoutOrNull
@@ -140,9 +139,14 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
         val typed = result.data?.let { RemoteInput.getResultsFromIntent(it) }
             ?.getCharSequence(NAME_KEY)
         if (result.resultCode == Activity.RESULT_OK && typed != null) {
-            Core.tp_rename(trimName(typed.toString(), Core.tp_nick_capacity()))
-            game.saveNow(SystemClock.elapsedRealtime())
-            panels.touch()
+            val name = typedNickname(typed.toString(), Core.tp_nick_capacity())
+            if (name == null) {
+                sfx(DENY)
+            } else {
+                Core.tp_rename(name)
+                game.saveNow(SystemClock.elapsedRealtime())
+                panels.touch()
+            }
         }
         requester.requestFocus()  // the bezel, back from the keyboard
     }
@@ -175,6 +179,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
         }
 
         override fun train() {
+            // The games menu is shut to a sleeping pet and to an egg; so is this.
+            if (Core.tp_is_egg() != 0 || Core.tp_sleeping() != 0) return deny()
             sfx(TAP)
             arcade.startSack(SystemClock.elapsedRealtime())
         }
@@ -210,6 +216,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
 
     /** Whether the list is what the player is looking at. */
     fun listShown() = panels.isOpen && !pokedex.isOpen && !arcade.open && !encounter.fighting
+
+    /** Input aimed at a game or battle that has only just left the screen. */
+    fun swallowed(nowMs: Long) = arcade.swallow(nowMs) || encounter.justClosed(nowMs)
 
     fun decide(accept: Boolean) {
         val asked = dialog ?: return
@@ -315,14 +324,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                     now >= menuUntil && Core.tp_awaiting_starter() == 0 &&
                     Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0
                 Core.tp_battle_check_wild(if (ready) 1 else 0)
-                val before = encounter.step
                 encounter.sync(now)
                 // A battle's result changes the pet: do not wait for the autosave.
-                if (encounter.step != before &&
-                    (encounter.step == BattleStep.Catch || encounter.step == BattleStep.Result)
-                ) {
-                    game.saveNow(now)
-                }
+                if (encounter.takeOutcome()) game.saveNow(now)
                 // Watching a sequence or a clock must not dim the screen.
                 view.keepScreenOn = arcade.awake(now) || encounter.awake(now)
                 focus.resize(Action.values().size + (if (cta != null) 1 else 0) + 1)
@@ -357,6 +361,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
     BackHandler {
         val starting = Core.tp_awaiting_starter() != 0
         if (!starting && busy()) return@BackHandler
+        if (swallowed(SystemClock.elapsedRealtime())) {
+            clicks.cancel()
+            return@BackHandler
+        }
         if (pokedex.isOpen) {
             // One press chooses, two go back, so the first one waits.
             clicks.press(SystemClock.elapsedRealtime(), true, Command.PressDex)?.let {
@@ -484,7 +492,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
                         }
                     },
                     onTap = { at ->
-                        if (!held) {
+                        if (!held && !swallowed(SystemClock.elapsedRealtime())) {
                             clicks.cancel()
                             val p = units(at)
                             val now = SystemClock.elapsedRealtime()
@@ -598,11 +606,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sound: Sound, cry: Cry
     if (listVisible) {
         panels.version  // read again when it changes
         content()?.let { shown ->
-            panels.fit(shown.rows.size)
+            panels.fit(shown.rows.size, shown.state, shown.rest)
             PanelList(panels, shown) { index ->
-                clicks.cancel()
-                panels.select(index)
-                pressPanel(index)
+                if (!swallowed(SystemClock.elapsedRealtime())) {
+                    clicks.cancel()
+                    panels.select(index)
+                    pressPanel(index)
+                }
             }
         }
     }

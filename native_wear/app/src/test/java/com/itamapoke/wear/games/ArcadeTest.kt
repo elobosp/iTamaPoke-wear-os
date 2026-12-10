@@ -84,7 +84,7 @@ class ArcadeTest {
         assertEquals(listOf(GameKind.Catch to 0), reported)
         // A double press on the result card must not spill onto the pet.
         assertTrue(arcade.nested)
-        arcade.press(CATCH_MS + 100)
+        arcade.press(CATCH_MS + 800)
         assertFalse(arcade.open)
         open(clicks = 1).press(0)
         arcade.tick(CATCH_MS, 50)
@@ -131,7 +131,7 @@ class ArcadeTest {
         arcade.tick(10_000, 50)
         assertTrue(arcade.game!!.over)
         assertEquals(2, reported)
-        arcade.tap(233f, 200f, 10_100)  // the result card closes
+        arcade.tap(233f, 200f, 10_800)  // the result card closes
         assertFalse(arcade.open)
     }
 
@@ -144,5 +144,40 @@ class ArcadeTest {
         arcade.back()
         assertFalse(arcade.open)
         assertTrue(reported.isEmpty())
+    }
+
+    private fun finishedCatch() {
+        open(clicks = 1).press(0)
+        arcade.tick(CATCH_MS, 50)
+    }
+
+    @Test fun a_hand_still_playing_does_not_close_the_result_card() {
+        finishedCatch()
+        for (late in 100L..2_800L step 300) arcade.tap(233f, 200f, CATCH_MS + late)
+        arcade.press(CATCH_MS + 3_000)
+        assertTrue(arcade.open)
+        arcade.tap(233f, 200f, CATCH_MS + 3_800)  // after a pause
+        assertFalse(arcade.open)
+    }
+
+    @Test fun input_after_the_card_goes_does_not_reach_what_is_under_it() {
+        finishedCatch()
+        arcade.tap(233f, 200f, CATCH_MS + 800)
+        assertTrue(arcade.swallow(CATCH_MS + 900))
+        assertTrue(arcade.swallow(CATCH_MS + 1_500))  // still at it
+        assertFalse(arcade.swallow(CATCH_MS + 2_300))
+    }
+
+    @Test fun a_card_that_leaves_on_its_own_is_guarded_too() {
+        finishedCatch()
+        arcade.tick(CATCH_MS + 4_000, 50)
+        assertFalse(arcade.open)
+        assertTrue(arcade.swallow(CATCH_MS + 4_100))
+    }
+
+    @Test fun leaving_on_purpose_guards_nothing() {
+        arcade.startSack(0)
+        arcade.back()
+        assertFalse(arcade.swallow(100))
     }
 }

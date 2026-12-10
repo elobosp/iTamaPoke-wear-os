@@ -3,6 +3,11 @@ package com.itamapoke.wear.panel
 
 private const val MAX_LETTERS = 11  // as the web keyboard stops
 
+/** The nickname to set, or null when something was typed and none of it can
+ *  be kept. Blank asks for no nickname. */
+fun typedNickname(typed: String, maxBytes: Int): String? =
+    trimName(typed, maxBytes).takeIf { it.isNotEmpty() || typed.isBlank() }
+
 /** [typed] without surrounding space, cut to [maxBytes] of UTF-8 and to
  *  eleven letters, never through the middle of one. */
 fun trimName(typed: String, maxBytes: Int): String {

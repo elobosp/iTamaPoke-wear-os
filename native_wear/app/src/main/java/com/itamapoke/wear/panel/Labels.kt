@@ -20,3 +20,20 @@ fun renameLabel(language: Int) = RENAME.getOrElse(language) { RENAME[1] }
 fun cardLabel(language: Int) = CARD.getOrElse(language) { CARD[1] }
 
 fun profileLabel(language: Int) = PROFILE.getOrElse(language) { PROFILE[1] }
+
+// The core's words too long for a battle button, and what to say instead.
+private val SHORT = mapOf(
+    "ESQUIVAR" to "ESQUIVA", "AUSWEICHEN" to "DUCKEN", "DESCANSAR" to "CURA", "RIPOSA" to "CURA",
+)
+private const val LABEL_LETTERS = 15  // what a name-and-level slot holds
+
+/** [label] with its first word shortened if it needs to be; the rest stays. */
+fun shortBattleLabel(label: String): String {
+    val word = label.substringBefore(' ')
+    val short = SHORT[word] ?: return label
+    return short + label.substring(word.length)
+}
+
+/** "NAME Lv.n", without the "Lv." when it would not fit. */
+fun shortLevel(label: String) =
+    if (label.length <= LABEL_LETTERS) label else label.replace(" Lv.", " ")
