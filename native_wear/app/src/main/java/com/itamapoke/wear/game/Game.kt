@@ -20,16 +20,19 @@ class Game(
     private var started = false
     private var lastSaveMs = 0L
 
-    /** Call once the clock is known; later calls do nothing. */
-    fun start(nowMs: Long) {
-        if (started) return
+    /** Call once the clock is known; later calls do nothing. True if there
+     *  was no save to load. */
+    fun start(nowMs: Long): Boolean {
+        if (started) return false
         core.seed(newSeed())
         // The core reads the store on its first tick, so import goes first.
         // It ignores malformed data, which leaves a fresh game.
-        store.read()?.let { core.importState(it) }
+        val saved = store.read()
+        saved?.let { core.importState(it) }
         core.tick(nowMs.toInt())
         lastSaveMs = nowMs
         started = true
+        return saved == null
     }
 
     /** [frozen]: a decision dialog is open, so time must not pass for the pet. */

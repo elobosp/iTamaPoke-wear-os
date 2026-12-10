@@ -72,8 +72,11 @@ class PetRenderer(private val mons: MonsDir) {
 
         val pages = (count + TP.rows - 1) / TP.rows
         for (i in 0 until pages) {
-            fill.color = if (i == page) Palette.ink else Palette.track
-            c.drawCircle(TP.cx + (i - (pages - 1) / 2f) * 26f, 404f, if (i == page) 8f else 6f, fill)
+            val x = TP.cx + (i - (pages - 1) / 2f) * 26f
+            fill.color = Palette.ink
+            stroke.color = Palette.ink
+            stroke.strokeWidth = 2f
+            if (i == page) c.drawCircle(x, 404f, 8f, fill) else c.drawCircle(x, 404f, 6f, stroke)
         }
     }
 

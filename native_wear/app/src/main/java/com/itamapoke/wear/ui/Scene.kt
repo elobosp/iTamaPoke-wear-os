@@ -145,16 +145,20 @@ object Scene {
     }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Rectangles abut (sky bands); once scaled to the screen, antialiased
+    // edges would leave a faint seam between each pair.
+    private val hardPaint = Paint().apply { isAntiAlias = false }  // Paint() has it on by default
     private val path = Path()
 
     /** Fills the 466x466 scene; the caller has already scaled [c] to that. */
     fun draw(c: Canvas, nowMs: Long, hour: Int, night: Boolean, biome: Int) {
         for (op in ops(biome, nowMs, hour, night)) {
             paint.color = rgb565ToArgb(op.color)
+            hardPaint.color = paint.color
             val a = op.args
             when (op.shape) {
                 SceneOp.Shape.rect -> c.drawRect(
-                    a[0].toFloat(), a[1].toFloat(), (a[0] + a[2]).toFloat(), (a[1] + a[3]).toFloat(), paint,
+                    a[0].toFloat(), a[1].toFloat(), (a[0] + a[2]).toFloat(), (a[1] + a[3]).toFloat(), hardPaint,
                 )
                 SceneOp.Shape.circle ->
                     c.drawCircle(a[0].toFloat(), a[1].toFloat(), a[2].toFloat(), paint)

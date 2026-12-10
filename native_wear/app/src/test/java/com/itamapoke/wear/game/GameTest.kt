@@ -32,6 +32,14 @@ class GameTest {
         assertEquals(listOf("seed", "tick:1000"), core.calls)
     }
 
+    @Test fun start_says_whether_there_was_nothing_to_load() {
+        assertEquals(true, game().start(0))
+        SaveStore(tmp.root).write(byteArrayOf(1))
+        val g = game()
+        assertEquals(false, g.start(0))
+        assertEquals(false, g.start(0))
+    }
+
     @Test fun save_before_start_keeps_the_stored_save() {
         SaveStore(tmp.root).write(byteArrayOf(1))
         game().saveNow()
