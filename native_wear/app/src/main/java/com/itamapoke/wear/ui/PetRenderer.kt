@@ -68,7 +68,7 @@ class PetRenderer(internal val mons: MonsDir) {
             Core.tp_awaiting_starter() != 0 -> drawStarters(c, ui.starterPage, ui.starterSelected)
             ui.dexDetail != null ->
                 drawDexDetail(c, nowMs, ui.dexDetail, ui.dexPage, ui.cryProgress)
-            ui.arcade != null -> drawArcade(c, nowMs, hour, ui.arcade)
+            ui.arcade != null -> drawArcade(c, ui.arcade.clock(nowMs), hour, ui.arcade)
             ui.encounter.fighting -> drawBattle(c, nowMs, hour, ui.encounter)
             Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0 -> drawCeremony(c, nowMs, hour)
             else -> drawIdle(c, nowMs, hour, ui)

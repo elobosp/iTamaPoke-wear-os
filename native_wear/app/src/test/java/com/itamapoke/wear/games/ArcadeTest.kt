@@ -180,4 +180,21 @@ class ArcadeTest {
         arcade.back()
         assertFalse(arcade.swallow(100))
     }
+
+    @Test fun a_game_waits_while_the_screen_is_dimmed() {
+        open(clicks = 1).press(0)  // catch: twenty seconds
+        arcade.doze(5_000)
+        arcade.doze(20_000)        // further refreshes change nothing
+        arcade.wake(35_000)
+        arcade.tick(35_050, 50)
+        assertFalse(arcade.game!!.over)
+        assertEquals(5_050L, arcade.clock(35_050))
+        arcade.tick(30_000 + CATCH_MS, 50)
+        assertTrue(arcade.game!!.over)
+    }
+
+    @Test fun waking_without_having_dozed_moves_nothing() {
+        arcade.wake(9_000)
+        assertEquals(9_000L, arcade.clock(9_000))
+    }
 }

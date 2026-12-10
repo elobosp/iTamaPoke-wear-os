@@ -345,6 +345,7 @@ fun PetScene(
         if (!ambient.on) return@LaunchedEffect
         val now = SystemClock.elapsedRealtime()
         clicks.cancel()
+        arcade.doze(now)
         view.keepScreenOn = false
         if (bath.flush()) Core.tp_clean()
         game.frame(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
@@ -354,6 +355,7 @@ fun PetScene(
 
     LaunchedEffect(game, ambient.on) {
         if (ambient.on) return@LaunchedEffect
+        arcade.wake(SystemClock.elapsedRealtime())
         while (true) {
             withFrameMillis { }
             val now = SystemClock.elapsedRealtime()
@@ -669,7 +671,7 @@ fun PetScene(
                     renderer.drawAmbient(canvas, clock(), shift)
                 }
                 // A list covers the whole screen: nothing under it to draw.
-                listVisible || (pokedex.isOpen && pokedex.detail == null) -> Unit
+                (listVisible && panels.isOpen) || (pokedex.isOpen && pokedex.detail == null) -> Unit
                 else -> renderer.draw(canvas, now, hour, ui)
             }
             canvas.restoreToCount(saved)

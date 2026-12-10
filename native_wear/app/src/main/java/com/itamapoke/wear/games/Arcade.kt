@@ -52,9 +52,24 @@ class Arcade(
     private var turned = false  // the bezel reports no time: tick stamps it
     private var quietUntil = 0L
     private var resultSeen = false
+    private var dozedAt: Long? = null
+    private var dozed = 0L
+
+    /** The games' own time: it stands still while the screen is dimmed, so
+     *  every deadline waits. All the times above are on this clock. */
+    fun clock(nowMs: Long) = (dozedAt ?: nowMs) - dozed
+
+    fun doze(nowMs: Long) {
+        if (dozedAt == null) dozedAt = nowMs
+    }
+
+    fun wake(nowMs: Long) {
+        dozedAt?.let { dozed += nowMs - it }
+        dozedAt = null
+    }
 
     /** A game someone is still playing, or a result still being read. */
-    fun awake(nowMs: Long) = game?.let { it.over || nowMs - inputAt < AWAKE_MS } == true
+    fun awake(nowMs: Long) = game?.let { it.over || clock(nowMs) - inputAt < AWAKE_MS } == true
 
     val menuFocus: Int get() = menu.index
     val focusedPad: Int get() = CLOCKWISE[pads.index]
@@ -66,7 +81,9 @@ class Arcade(
 
     /** True for input aimed at a game that has just ended; it goes on being
      *  true until the hand pauses. */
-    fun swallow(nowMs: Long): Boolean {
+    fun swallow(realMs: Long) = quiet(clock(realMs))
+
+    private fun quiet(nowMs: Long): Boolean {
         noticeResult(nowMs)
         if (nowMs >= quietUntil) return false
         quietUntil = nowMs + SETTLE_MS
@@ -82,8 +99,8 @@ class Arcade(
 
     fun startSack(nowMs: Long) {
         open = true
-        inputAt = nowMs
-        start(GameKind.Sack, nowMs)
+        inputAt = clock(nowMs)
+        start(GameKind.Sack, clock(nowMs))
     }
 
     fun close() {
@@ -108,10 +125,11 @@ class Arcade(
     }
 
     /** The button; the effect to sound, if any. */
-    fun press(nowMs: Long): Int? {
+    fun press(realMs: Long): Int? {
         if (!open) return null
+        val nowMs = clock(realMs)
         inputAt = nowMs
-        if (swallow(nowMs)) return null
+        if (quiet(nowMs)) return null
         val current = game
         if (current == null) {
             start(GameKind.menu[menu.index], nowMs)
@@ -128,10 +146,11 @@ class Arcade(
         }
     }
 
-    fun tap(x: Float, y: Float, nowMs: Long): Int? {
+    fun tap(x: Float, y: Float, realMs: Long): Int? {
         if (!open) return null
+        val nowMs = clock(realMs)
         inputAt = nowMs
-        if (swallow(nowMs)) return null
+        if (quiet(nowMs)) return null
         val current = game
         if (current == null) {
             val picked = GameKind.menu.firstOrNull { it.contains(x, y) }
@@ -145,8 +164,9 @@ class Arcade(
         return current.tap(x, y, nowMs)
     }
 
-    fun tick(nowMs: Long, dtMs: Long): Int? {
+    fun tick(realMs: Long, dtMs: Long): Int? {
         val current = game ?: return null
+        val nowMs = clock(realMs)
         if (turned) {
             inputAt = nowMs
             turned = false
