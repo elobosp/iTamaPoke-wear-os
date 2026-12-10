@@ -219,7 +219,7 @@ private fun PetRenderer.drawType(c: Canvas, g: TypeGame, nowMs: Long, night: Boo
 }
 
 /** [a] moved [num]/[den] of the way to [b]. */
-private fun mix(a: Int, b: Int, num: Int, den: Int): Int {
+internal fun mix(a: Int, b: Int, num: Int, den: Int): Int {
     fun channel(shift: Int): Int {
         val from = (a shr shift) and 0xFF
         val to = (b shr shift) and 0xFF
@@ -234,15 +234,15 @@ private val DIRT = 0xFF8A6645.toInt()
 private val GRIME = 0xFF62452E.toInt()
 
 // main.js's TYPE_NAMES: English in every language but Spanish, as there.
-private val TYPE_NAMES_EN = listOf(
+internal val TYPE_NAMES_EN = listOf(
     "", "NORMAL", "FIRE", "WATER", "ELEC", "GRASS", "ICE", "FIGHT", "POISON", "GROUND", "FLY",
     "PSY", "BUG", "ROCK", "GHOST", "DRAGON", "DARK", "STEEL", "FAIRY",
 )
-private val TYPE_NAMES_ES = listOf(
+internal val TYPE_NAMES_ES = listOf(
     "", "NORMAL", "FUEGO", "AGUA", "ELEC", "PLANTA", "HIELO", "LUCHA", "VENENO", "TIERRA", "VOLAD",
     "PSIQ", "BICHO", "ROCA", "FANTAS", "DRAGON", "SINIES", "ACERO", "HADA",
 )
-private val TYPE_COLORS = intArrayOf(
+internal val TYPE_COLORS = intArrayOf(
     0x8C4D, 0x8C4D, 0xEA87, 0x4C98, 0xBCA1, 0x3C49, 0x5D99, 0xA2A5, 0x8A73, 0xB447, 0x8D7F,
     0xD28F, 0x7CC4, 0x9407, 0x6B33, 0x5A5F, 0x5ACB, 0xA534, 0xF3B7,
 ).map { rgb565ToArgb(it) }.toIntArray()

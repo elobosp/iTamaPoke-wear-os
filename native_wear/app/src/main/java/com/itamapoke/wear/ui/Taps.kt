@@ -18,6 +18,9 @@ sealed interface Command {
 
     /** The button on the play menu. */
     object PressGame : Command
+
+    /** The button in the battle's attack menu. */
+    object PressBattle : Command
     object Accept : Command
     object Decline : Command
 }

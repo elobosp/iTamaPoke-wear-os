@@ -29,6 +29,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalView
 import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.battle.BattleStep
+import com.itamapoke.wear.battle.Encounter
+import com.itamapoke.wear.battle.NativeBattle
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.game.Game
 import com.itamapoke.wear.games.Arcade
@@ -71,6 +74,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         )
     }
     val view = LocalView.current
+    val encounter = remember { Encounter(NativeBattle, focus.stepPx) }
 
     /** An animation owns the screen and nothing can be pressed. */
     fun busy() = Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0
@@ -135,6 +139,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 dialog = command.dialog
             }
             Command.OpenGames -> arcade.openMenu()
+            Command.PressBattle -> encounter.press(SystemClock.elapsedRealtime())
             Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
             Command.Accept -> decide(true)
             Command.Decline -> decide(false)
@@ -169,9 +174,22 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     dialog = null
                 }
                 arcade.tick(now, now - frameMs)?.let(sfx)
-                // Watching a sequence or a clock must not dim the screen.
-                view.keepScreenOn = arcade.awake(now)
                 cta = currentCta()
+                // A wild creature only turns up on an idle pet that could fight.
+                val ready = !arcade.open && dialog == null && cta == null && !busy() &&
+                    now >= menuUntil && Core.tp_awaiting_starter() == 0 &&
+                    Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0
+                Core.tp_battle_check_wild(if (ready) 1 else 0)
+                val before = encounter.step
+                encounter.sync(now)
+                // A battle's result changes the pet: do not wait for the autosave.
+                if (encounter.step != before &&
+                    (encounter.step == BattleStep.Catch || encounter.step == BattleStep.Result)
+                ) {
+                    game.saveNow(now)
+                }
+                // Watching a sequence or a clock must not dim the screen.
+                view.keepScreenOn = arcade.awake(now) || encounter.awake(now)
                 focus.resize(Action.values().size + if (cta != null) 1 else 0)
                 if (Core.tp_awaiting_starter() == 0 && Core.tp_is_egg() == 0) {
                     val sprite = renderer.petSprite()
@@ -183,7 +201,12 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 }
                 frameMs = now
                 clicks.due(now)?.let {
-                    if (arcade.open && it == Command.CloseMenu) arcade.back() else run(it)
+                    when {
+                        it != Command.CloseMenu -> run(it)
+                        arcade.open -> arcade.back()
+                        encounter.fighting -> encounter.back()
+                        else -> run(it)
+                    }
                 }
             }
         }
@@ -197,6 +220,21 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     BackHandler {
         val starting = Core.tp_awaiting_starter() != 0
         if (!starting && busy()) return@BackHandler
+        if (!starting && !arcade.open) {
+            val now = SystemClock.elapsedRealtime()
+            encounter.sync(now)
+            if (encounter.nested) {
+                // In the attack menu two presses go back.
+                if (!encounter.settling(now)) {
+                    clicks.press(now, true, Command.PressBattle)?.let { encounter.back() }
+                }
+                return@BackHandler
+            }
+            if (encounter.press(now)) {
+                clicks.cancel()
+                return@BackHandler
+            }
+        }
         if (arcade.open) {
             // In a menu or a touch game the button has nothing to do but go
             // back on a double press; in the others it is the game's button.
@@ -254,6 +292,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 when {
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
                     arcade.open -> arcade.rotate(delta)
+                    encounter.step != null -> encounter.rotate(delta)
                     dialog != null -> dialogFocus.onRotary(delta)
                     frameMs < menuUntil -> {
                         foodFocus.onRotary(delta)
@@ -277,6 +316,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                         held = false
                         val p = units(at)
                         if (Core.tp_awaiting_starter() == 0 && !arcade.open &&
+                            encounter.step == null &&
                             tapCommand(p.x, p.y) == Command.Caress &&
                             withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
                         ) {
@@ -288,9 +328,12 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                         if (!held) {
                             clicks.cancel()
                             val p = units(at)
+                            val now = SystemClock.elapsedRealtime()
                             if (arcade.open) {
-                                arcade.tap(p.x, p.y, SystemClock.elapsedRealtime())?.let(sfx)
-                            } else {
+                                arcade.tap(p.x, p.y, now)?.let(sfx)
+                            } else if (Core.tp_awaiting_starter() != 0 ||
+                                !encounter.tap(p.x, p.y, now)
+                            ) {
                                 run(tapCommand(p.x, p.y))
                             }
                         }
@@ -333,6 +376,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         val ui = SceneUi(
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
             behaviour.pose, bath, cta, dialog, dialogFocus.index, arcade.takeIf { it.open },
+            encounter,
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {

@@ -12,6 +12,8 @@ import android.graphics.Typeface
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.assets.Tpk2
 import com.itamapoke.wear.assets.Tpk2Sprite
+import com.itamapoke.wear.battle.BattleStep
+import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.games.Arcade
 import com.itamapoke.wear.core.Core
 
@@ -28,6 +30,7 @@ data class SceneUi(
     val dialog: Dialog?,
     val dialogFocus: Int,
     val arcade: Arcade?,
+    val encounter: Encounter,
 )
 
 private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
@@ -36,7 +39,7 @@ private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
 val LANGUAGE_CODES = listOf("ES", "EN", "FR", "DE", "IT", "PT", "KR", "kr")
 
 
-class PetRenderer(private val mons: MonsDir) {
+class PetRenderer(internal val mons: MonsDir) {
     internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     internal val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -56,6 +59,7 @@ class PetRenderer(private val mons: MonsDir) {
         when {
             Core.tp_awaiting_starter() != 0 -> drawStarters(c, ui.starterPage, ui.starterSelected)
             ui.arcade != null -> drawArcade(c, nowMs, hour, ui.arcade)
+            ui.encounter.fighting -> drawBattle(c, nowMs, hour, ui.encounter)
             Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0 -> drawCeremony(c, nowMs, hour)
             else -> drawIdle(c, nowMs, hour, ui)
         }
@@ -156,6 +160,7 @@ class PetRenderer(private val mons: MonsDir) {
         if (sleeping) write(c, TextSlot.Sleeping, "Zz", night = true)
         if (ui.feedOpen) drawFeedMenu(c, ui.foodFocus)
         ui.dialog?.let { drawDialog(c, it, ui.dialogFocus) }
+        if (ui.encounter.step == BattleStep.Prompt) drawWildPrompt(c, ui.encounter)
     }
 
     /** Flame and days in a row of care, above the name. */
