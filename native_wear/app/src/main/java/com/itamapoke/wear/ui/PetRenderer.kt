@@ -20,14 +20,15 @@ data class SceneUi(
     val foodFocus: Int,
     val starterPage: Int,
     val starterSelected: Int?,
+    val pose: Pose,
+    val bath: Bath,
 )
+
+private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
 
 /** In the order tp_set_language takes them. */
 val LANGUAGE_CODES = listOf("ES", "EN", "FR", "DE", "IT", "PT", "KR", "kr")
 
-private const val ACT_IDLE = 0
-private const val ACT_SLEEP = 3
-private const val ACT_EAT = 4
 
 class PetRenderer(private val mons: MonsDir) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -113,10 +114,9 @@ class PetRenderer(private val mons: MonsDir) {
             return
         }
 
-        // The header starts with "*" for a shiny (S_NAME_FMT); the core has no
-        // other export for the current creature.
-        drawPet(c, nowMs, mons.sprite(species, header.startsWith("*")), species, sleeping, night)
-        if (Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, 283f, 114f, 2f)
+        drawPet(c, ui.pose, petSprite(), species, night)
+        drawBath(c, nowMs, ui.bath)
+        if (Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, ui.pose.x + 50f, 114f, 2f)
         for (i in 0 until Core.tp_poops()) drawIcon(c, Icons.poop, 36f + i * 46f, 244f, 2f)
 
         panel(c, night)
@@ -145,15 +145,15 @@ class PetRenderer(private val mons: MonsDir) {
         if (ui.feedOpen) drawFeedMenu(c, ui.foodFocus)
     }
 
-    private fun drawPet(
-        c: Canvas, nowMs: Long, sprite: Tpk2Sprite?, species: Int, sleeping: Boolean, night: Boolean,
-    ) {
-        val wanted = when {
-            sleeping -> ACT_SLEEP
-            Core.tp_eating() != 0 -> ACT_EAT
-            else -> ACT_IDLE
-        }
-        val act = if (sprite?.actions?.get(wanted) != null) wanted else ACT_IDLE
+    /** The current creature's sheet, null if its file was never pushed. */
+    fun petSprite(): Tpk2Sprite? {
+        // The header starts with "*" for a shiny (S_NAME_FMT); the core has no
+        // other export for the current creature.
+        return mons.sprite(Core.tp_species_id(), Core.tp_header_name().startsWith("*"))
+    }
+
+    private fun drawPet(c: Canvas, pose: Pose, sprite: Tpk2Sprite?, species: Int, night: Boolean) {
+        val act = if (sprite?.has(pose.act) == true) pose.act else Act.idle
         val a = sprite?.actions?.get(act)
         if (sprite == null || a == null) {
             // No file pushed for this species: say which creature it is.
@@ -164,19 +164,48 @@ class PetRenderer(private val mons: MonsDir) {
             write(c, TextSlot.FallbackName, Core.tp_dex_name(species), night, plate = true)
             return
         }
-        val frame = Tpk2.frameIndexAt(a, nowMs, true)
+        val frame = Tpk2.frameIndexAt(a, pose.elapsedMs, pose.loop)
         val bitmap = bitmapOf(sprite, act, frame) ?: return
         val scale = Tpk2.scaleFor(sprite, a)
         val width = a.w * scale.toFloat()
-        val left = TP.cx - width / 2
-        val top = TP.petGround - (if (a.base > 0) a.base else a.h) * scale.toFloat()
+        val left = pose.x - width / 2
+        val top = TP.petGround - (if (a.base > 0) a.base else a.h) * scale.toFloat() + pose.yOffset
         box.set(left, top, left + width, top + a.h * scale.toFloat())
         c.drawBitmap(bitmap, null, box, pixels)
     }
 
+    /** Bubbles that sway and drift up, then pop into sparkles. */
+    private fun drawBath(c: Canvas, nowMs: Long, bath: Bath) {
+        val left = bath.remaining(nowMs)
+        if (left == 0L) return
+        if (left > 800) {
+            val t = nowMs / 220.0
+            val rise = (BATH_MS - left) / 90f
+            for (b in bath.bubbles) {
+                val x = b.x + (kotlin.math.sin(t + b.phase) * 6).toFloat()
+                val y = b.y - rise
+                fill.color = Palette.white
+                c.drawCircle(x, y, b.r, fill)
+                stroke.color = BUBBLE_EDGE
+                stroke.strokeWidth = 2f
+                c.drawCircle(x, y, b.r, stroke)
+                fill.color = Palette.bgDay
+                c.drawCircle(x - b.r / 3, y - b.r / 3, b.r / 4, fill)
+            }
+        } else {
+            bath.bubbles.take(8).forEachIndexed { i, b ->
+                val x = b.x + (i % 3) * 6 - 6
+                val y = b.y - 18
+                fill.color = if (i % 2 == 1) Palette.barWarn else Palette.white
+                c.drawRect(x - 6, y - 2, x + 7, y + 2, fill)
+                c.drawRect(x - 2, y - 6, x + 2, y + 7, fill)
+            }
+        }
+    }
+
     private fun drawThumb(c: Canvas, sprite: Tpk2Sprite?, left: Float, top: Float, side: Float) {
-        val a = sprite?.actions?.get(ACT_IDLE) ?: return
-        val bitmap = bitmapOf(sprite, ACT_IDLE, 0) ?: return
+        val a = sprite?.actions?.get(Act.idle) ?: return
+        val bitmap = bitmapOf(sprite, Act.idle, 0) ?: return
         val scale = side / maxOf(a.w, a.h)
         val l = left + (side - a.w * scale) / 2
         val t = top + (side - a.h * scale) / 2

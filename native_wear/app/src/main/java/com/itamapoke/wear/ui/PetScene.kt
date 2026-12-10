@@ -27,6 +27,7 @@ import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.game.Game
 import java.util.Calendar
+import kotlin.random.Random
 
 private const val FRAME_MS = 50L      // sprite frames are 50 ms or longer
 private const val MENU_MS = 6_000L
@@ -43,6 +44,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     var menuUntil by remember { mutableLongStateOf(0L) }
     val requester = remember { FocusRequester() }
     val clicks = remember { ButtonClicks() }
+    val behaviour = remember { Behaviour { Random.nextInt(it) } }
+    val bath = remember { Bath { Random.nextInt(it) } }
 
     fun run(command: Command) {
         soundFor(command, Core.tp_sleeping() != 0)?.let(sfx)
@@ -71,7 +74,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 menuUntil = 0
             }
             Command.ToggleLight -> Core.tp_toggle_light()
-            Command.Clean -> Core.tp_clean()
+            // The wash itself happens when the suds are gone.
+            Command.Clean -> if (Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0) {
+                bath.start(SystemClock.elapsedRealtime(), behaviour.pose.x)
+            }
             Command.Caress -> Core.tp_caress()
         }
     }
@@ -82,6 +88,14 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             val now = SystemClock.elapsedRealtime()
             if (now - frameMs >= FRAME_MS) {
                 game.frame(now)
+                if (Core.tp_awaiting_starter() == 0 && Core.tp_is_egg() == 0) {
+                    val sprite = renderer.petSprite()
+                    behaviour.advance(now, sprite, Core.tp_mood())
+                    if (bath.finished(now)) {
+                        Core.tp_clean()
+                        behaviour.celebrate(now, sprite)
+                    }
+                }
                 frameMs = now
                 clicks.due(now)?.let { run(it) }
             }
@@ -170,6 +184,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         val now = frameMs
         val ui = SceneUi(
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
+            behaviour.pose, bath,
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
