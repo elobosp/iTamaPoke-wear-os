@@ -17,6 +17,7 @@ int tp_energy();
 int tp_hygiene();
 int tp_poops();
 int tp_sleeping();
+int tp_minutes_until_need(int low);
 int tp_level();
 const char *tp_name();
 void tp_feed_berry(int color);
@@ -384,6 +385,10 @@ Java_com_itamapoke_wear_core_Core_tp_1poops(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jint JNICALL
 Java_com_itamapoke_wear_core_Core_tp_1sleeping(JNIEnv *env, jobject) {
   return static_cast<jint>(tp_sleeping());
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_itamapoke_wear_core_Core_tp_1minutes_1until_1need(JNIEnv *env, jobject, jint low) {
+  return static_cast<jint>(tp_minutes_until_need(static_cast<int>(low)));
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_com_itamapoke_wear_core_Core_tp_1level(JNIEnv *env, jobject) {

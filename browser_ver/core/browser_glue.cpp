@@ -20,6 +20,7 @@
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
+#include "dayphase.h"
 #include "shim/Preferences.h"
 
 // Defined here, read by shim/Arduino.h's millis(). JS drives this once per
@@ -159,6 +160,26 @@ EMSCRIPTEN_KEEPALIVE int tp_energy() { return gPet.energy; }
 EMSCRIPTEN_KEEPALIVE int tp_hygiene() { return gPet.hygiene; }
 EMSCRIPTEN_KEEPALIVE int tp_poops() { return gPet.poops; }
 EMSCRIPTEN_KEEPALIVE int tp_sleeping() { return gPet.sleeping ? 1 : 0; }
+
+// Minutes of absence until a bar drops under `low`, by Pet::syncClock's rules,
+// for a host that sends a notice. 0 if one already has; an egg answers with the
+// minutes to hatching; -1 when there is nothing to warn about.
+EMSCRIPTEN_KEEPALIVE int tp_minutes_until_need(int low) {
+  if (gPet.awaitingStarter() || gPet.ceremony != CER_NONE || gPet.sleeping) return -1;
+  if (gPet.isEgg()) return gPet.ageMinutes >= 3 ? 1 : 3 - (int)gPet.ageMinutes;
+  const uint32_t now = (uint32_t)std::time(nullptr);
+  int food = gPet.fullness;
+  int other = gPet.joy;
+  if (gPet.energy < other) other = gPet.energy;
+  if (gPet.hygiene < other) other = gPet.hygiene;
+  int minutes = 0;
+  while (food >= low && other >= low) {
+    ++minutes;
+    food -= nightFoodDrop(now + minutes * 60UL);
+    --other;
+  }
+  return minutes;
+}
 EMSCRIPTEN_KEEPALIVE int tp_level() { return gPet.level(); }
 
 EMSCRIPTEN_KEEPALIVE
