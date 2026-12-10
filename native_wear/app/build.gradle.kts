@@ -15,7 +15,9 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
-        ndk { abiFilters += "arm64-v8a" }
+        // Galaxy Watch runs a 32-bit userland (armeabi-v7a) even on 64-bit
+        // cores; arm64 is for watches and emulators that do not.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     externalNativeBuild {
