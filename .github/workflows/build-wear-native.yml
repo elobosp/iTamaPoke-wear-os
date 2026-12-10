@@ -1,5 +1,6 @@
-# Builds the native Wear OS app (native_wear/). The APK carries code and the
-# generic egg icon only -- creature assets are pushed to the watch by hand.
+# Tests and builds the native Wear OS app (native_wear/). The APK is not
+# published: this repository is public and LICENSE does not allow handing
+# builds to others. Build your own locally to install it.
 name: Build (Wear native)
 
 on:
@@ -50,10 +51,3 @@ jobs:
             sleep 60
           done
           exit 1
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wear-apk
-          path: native_wear/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
