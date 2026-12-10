@@ -54,3 +54,4 @@ native_wear/build/
 native_wear/app/build/
 native_wear/app/.cxx/
 native_wear/local.properties
+__pycache__/
