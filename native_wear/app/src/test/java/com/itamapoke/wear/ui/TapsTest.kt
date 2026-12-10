@@ -13,8 +13,8 @@ class TapsTest {
         assertEquals(Command.Clean, idle(326f, 390f))
     }
 
-    @Test fun play_does_nothing_until_the_games_exist() =
-        assertEquals(Command.None, idle(202f, 404f))
+    @Test fun play_opens_the_games() =
+        assertEquals(Command.OpenGames, idle(202f, 404f))
 
     @Test fun asleep_only_the_light_answers() {
         assertEquals(Command.None, idle(140f, 390f, sleeping = true))
@@ -47,7 +47,7 @@ class TapsTest {
 
     @Test fun the_button_does_what_the_focused_button_does() {
         assertEquals(Command.OpenFeed, confirm(Action.Feed))
-        assertEquals(Command.None, confirm(Action.Play))
+        assertEquals(Command.OpenGames, confirm(Action.Play))
         assertEquals(Command.ToggleLight, confirm(Action.Light))
         assertEquals(Command.Clean, confirm(Action.Clean))
     }
@@ -78,5 +78,32 @@ class TapsTest {
         assertEquals(0, Taps.page(0, -1, 9))
         assertEquals(2, Taps.page(2, +1, 9))
         assertEquals(0, Taps.page(0, +1, 0))
+    }
+
+    @Test fun the_name_opens_the_menu() {
+        assertEquals(Command.OpenMenu, idle(233f, 66f))
+        assertEquals(Command.OpenMenu, idle(233f, 66f, sleeping = true))
+        assertEquals(Command.TapEgg, idle(233f, 66f, egg = true))
+    }
+
+    @Test fun the_button_opens_it_when_the_ring_is_on_the_name() {
+        assertEquals(
+            Command.OpenMenu,
+            Taps.confirm(false, false, false, null, 0, menuFocused = true),
+        )
+        // Asleep the button only wakes.
+        assertEquals(
+            Command.ToggleLight,
+            Taps.confirm(false, true, false, null, 0, menuFocused = true),
+        )
+    }
+
+    @Test fun the_expedition_chip_opens_the_expedition_only_while_it_shows() {
+        assertEquals(
+            Command.OpenExpedition,
+            Taps.idle(90f, 152f, false, false, false, expedition = true),
+        )
+        assertEquals(Command.Caress, Taps.idle(140f, 152f, false, false, false))
+        assertEquals(Command.None, Taps.idle(90f, 152f, false, false, false))
     }
 }

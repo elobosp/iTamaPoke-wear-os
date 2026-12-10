@@ -13,15 +13,47 @@ sealed interface Command {
     object ToggleLight : Command
     object Clean : Command
     object Caress : Command
+    data class Ask(val dialog: Dialog) : Command
+    object OpenGames : Command
+    object OpenDex : Command
+    object OpenMenu : Command
+    object OpenCard : Command
+    object OpenSettings : Command
+    object OpenExpedition : Command
+
+    /** The button in a list screen. */
+    object PressPanel : Command
+
+    /** The button inside the Pokedex. */
+    object PressDex : Command
+
+    /** The button on the play menu. */
+    object PressGame : Command
+
+    /** The button in the battle's attack menu. */
+    object PressBattle : Command
+    object Accept : Command
+    object Decline : Command
 }
 
 object Taps {
-    fun idle(x: Float, y: Float, isEgg: Boolean, sleeping: Boolean, feedOpen: Boolean): Command {
+    fun idle(
+        x: Float,
+        y: Float,
+        isEgg: Boolean,
+        sleeping: Boolean,
+        feedOpen: Boolean,
+        cta: Cta? = null,
+        expedition: Boolean = false,
+    ): Command {
         if (feedOpen) {
             val food = Layout.foodAt(x, y) ?: return Command.CloseMenu
             return food(food)
         }
         if (isEgg) return Command.TapEgg
+        if (cta != null && Layout.onCta(cta, x, y)) return of(cta)
+        if (Layout.onName(x, y)) return Command.OpenMenu
+        if (expedition && Layout.onExpedition(x, y)) return Command.OpenExpedition
         Layout.hitTest(x, y)?.let { action ->
             return if (sleeping && action != Action.Light) Command.None else of(action)
         }
@@ -35,13 +67,37 @@ object Taps {
         isEgg: Boolean,
         sleeping: Boolean,
         feedOpen: Boolean,
-        focused: Action,
+        focused: Action?,
         focusedFood: Int,
+        cta: Cta? = null,
+        menuFocused: Boolean = false,
     ): Command = when {
         feedOpen -> food(focusedFood)
         isEgg -> Command.TapEgg
         sleeping -> Command.ToggleLight
+        menuFocused -> Command.OpenMenu
+        // No action focused: the ring is on the big button.
+        focused == null -> cta?.let { of(it) } ?: Command.None
         else -> of(focused)
+    }
+
+    /** A tap while [dialog] is open. Only the release question closes by
+     *  tapping elsewhere, as in the web build. */
+    fun dialog(x: Float, y: Float, dialog: Dialog): Command = when {
+        Layout.onAnswer(dialog.acceptRow, x, y) -> Command.Accept
+        Layout.onAnswer(dialog.safeRow, x, y) -> Command.Decline
+        dialog == Dialog.Release -> Command.CloseMenu
+        else -> Command.None
+    }
+
+    /** The button on the focused answer: [focused] is its row. */
+    fun confirmDialog(focused: Int, dialog: Dialog): Command =
+        if (focused == dialog.acceptRow) Command.Accept else Command.Decline
+
+    private fun of(cta: Cta) = when (cta) {
+        Cta.Evolve -> Command.Ask(Dialog.Evolve)
+        Cta.Farewell -> Command.Ask(Dialog.Farewell)
+        Cta.Runaway -> Command.Ask(Dialog.Runaway)
     }
 
     private fun food(column: Int) =
@@ -49,7 +105,7 @@ object Taps {
 
     private fun of(action: Action) = when (action) {
         Action.Feed -> Command.OpenFeed
-        Action.Play -> Command.None  // the minigames are milestone 3
+        Action.Play -> Command.OpenGames
         Action.Light -> Command.ToggleLight
         Action.Clean -> Command.Clean
     }

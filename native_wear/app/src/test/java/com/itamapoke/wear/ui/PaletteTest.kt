@@ -35,6 +35,13 @@ class PaletteTest {
         assertTrue(failures.joinToString(), failures.isEmpty())
     }
 
+    @Test fun every_button_tone_is_readable() {
+        for (tone in Tone.values()) {
+            val got = contrastRatio(tone.text, tone.fill)
+            assertTrue("$tone %.2f".format(got), got >= 4.5)
+        }
+    }
+
     @Test fun no_text_is_under_22_units() {
         for (role in TextRole.values()) {
             assertTrue("$role", Layout.textSize(role) >= Layout.minTextUnits)

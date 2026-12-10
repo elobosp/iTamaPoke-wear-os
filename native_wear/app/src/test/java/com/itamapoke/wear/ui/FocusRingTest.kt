@@ -4,6 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FocusRingTest {
+    @Test fun losing_a_slot_never_leaves_the_ring_pointing_nowhere() {
+        val ring = FocusRing(5, 40f)
+        ring.index = 4
+        ring.resize(4)
+        assertEquals(0, ring.index)
+        ring.resize(5)
+        assertEquals(0, ring.index)
+        ring.onRotary(-40f)
+        assertEquals(4, ring.index)
+    }
+
     private fun ring() = FocusRing(count = 4, stepPx = 40f)
 
     @Test fun small_deltas_accumulate_to_one_step() {

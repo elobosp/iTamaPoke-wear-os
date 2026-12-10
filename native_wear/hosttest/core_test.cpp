@@ -28,6 +28,19 @@ int tp_energy();
 int tp_hygiene();
 int tp_care_mistakes();
 int tp_can_runaway();
+int tp_ceremony();
+void tp_release();
+void tp_set_clock(uint32_t nowMs);
+int tp_level();
+void tp_feed_berry(int);
+void tp_clean();
+void tp_caress();
+void tp_toggle_light();
+int tp_sleeping();
+int tp_wants_evolve();
+void tp_evolve();
+void tp_decline_evolve();
+int tp_evolving_now();
 }
 extern void (*tp_sfx_hook)(int);
 
@@ -164,6 +177,89 @@ static void killed_process_matches(const char *path) {
   CHECK(stats() == expected);
 }
 
+// A decision dialog freezes the pet's clock by not ticking. What the player
+// then decides must start now, not when the dialog opened.
+static void a_late_goodbye_is_not_already_over() {
+  tp_seed_random(5);
+  uint32_t ms = 1000;
+  tp_tick(ms);
+  tp_choose_starter(258);
+  for (int i = 0; i < 5; i++) {
+    ms += 60000;
+    g_fake_epoch += 60;
+    tp_tick(ms);
+  }
+  ms += 30000;  // thirty seconds reading the dialog
+  tp_set_clock(ms);
+  tp_release();
+  tp_tick(ms + 100);
+  CHECK(tp_ceremony() == 3);
+}
+
+// Time with the app open is played once: ten hours are ten levels, not the
+// twenty that also replaying them as "time away" would give.
+static void open_time_counts_once() {
+  tp_seed_random(9);
+  uint32_t ms = 1000;
+  tp_tick(ms);
+  tp_choose_starter(258);
+  for (int i = 0; i < 600; i++) {
+    ms += 60000;
+    g_fake_epoch += 60;
+    tp_tick(ms);
+  }
+  std::printf("  level after ten hours open: %d\n", tp_level());
+  CHECK(tp_level() == 11);
+}
+
+// The app answers an evolve dialog before replaying the minutes it sat open
+// (replaying them first would wear the bars and refuse it). The resume that
+// follows re-reads the store, so the answer must survive it.
+static void an_answer_survives_the_resume_after_it() {
+  tp_seed_random(11);
+  uint32_t ms = 1000;
+  tp_tick(ms);
+  tp_choose_starter(258);
+  for (int i = 0; i < 20000 && !tp_wants_evolve(); i++) {
+    ms += 60000;
+    g_fake_epoch += 60;
+    tp_tick(ms);
+    if (tp_sleeping()) {
+      if (tp_energy() >= 95) tp_toggle_light();
+      continue;
+    }
+    if (tp_energy() < 50) { tp_toggle_light(); continue; }
+    if (tp_fullness() < 80) tp_feed_berry(0);
+    if (tp_hygiene() < 80) tp_clean();
+    if (tp_joy() < 80) tp_caress();
+  }
+  CHECK(tp_wants_evolve() == 1);
+  const std::vector<uint8_t> offered = exportState();
+  const uint32_t opened = ms;
+  const int64_t openedEpoch = g_fake_epoch;
+
+  ms += 180000;  // three minutes with the dialog open
+  g_fake_epoch += 180;
+  tp_set_clock(ms);
+  tp_evolve();
+  tp_resume(ms);
+  tp_tick(ms + 100);
+  CHECK(tp_species_id() == 259);
+  CHECK(tp_evolving_now() == 1);
+
+  g_fake_epoch = openedEpoch;
+  tp_import_state(offered.data(), (int)offered.size());
+  tp_resume(opened);
+  tp_tick(opened + 100);
+  CHECK(tp_wants_evolve() == 1);
+  g_fake_epoch += 180;
+  tp_set_clock(opened + 180000);
+  tp_decline_evolve();
+  tp_resume(opened + 180000);
+  tp_tick(opened + 180100);
+  CHECK(tp_wants_evolve() == 0);
+}
+
 static void writePhase(const char *path) {
   sfx_reaches_the_hook();
   imported_keys_survive_export();
@@ -223,6 +319,9 @@ int main(int argc, char **argv) {
   std::printf("core_test %s\n", argv[1]);
   if (std::strcmp(argv[1], "write") == 0) writePhase(argv[2]);
   else if (std::strcmp(argv[1], "read") == 0) readPhase(argv[2]);
+  else if (std::strcmp(argv[1], "late") == 0) a_late_goodbye_is_not_already_over();
+  else if (std::strcmp(argv[1], "live") == 0) open_time_counts_once();
+  else if (std::strcmp(argv[1], "frozen") == 0) an_answer_survives_the_resume_after_it();
   else if (std::strcmp(argv[1], "away") == 0) absence_is_applied_once(argv[2]);
   else killed_process_matches(argv[2]);
   std::printf(g_failures ? "  %d FAILED\n" : "  OK\n", g_failures);

@@ -34,6 +34,26 @@ object TP {
     const val foodTop = 288f
     const val foodColumn = 66f
     const val foodHeight = 64f
+
+    // The evolve button and the wider farewell/runaway one (TP.evoBtn/farBtn).
+    const val evoLeft = 105f
+    const val evoTop = 172f
+    const val evoWidth = 256f
+    const val evoHeight = 64f
+    const val farLeft = 29f
+    const val farTop = 176f
+    const val farWidth = 408f
+    const val farHeight = 58f
+
+    const val dialogLeft = 63f
+    const val dialogTop = 140f
+    const val dialogWidth = 340f
+    const val dialogHeight = 200f
+    const val answerLeft = 93f
+    const val answerWidth = 280f
+    const val answerHeight = 52f
+    const val answerTop = 196f
+    const val answerGap = 14f
 }
 
 /** The four buttons under the pet, in bezel focus order. */
@@ -66,6 +86,69 @@ enum class TextSlot(
     Starter2(152f, 328f, 238f, TextRole.Status, 10),
     FallbackName(93f, 264f, 280f, TextRole.Status, 10),
     Sleeping(310f, 140f, 60f, TextRole.Status, 2),
+    CtaEvolve(117f, 204f, 232f, TextRole.ButtonLabel, 12),
+    CtaEnding(41f, 205f, 384f, TextRole.ButtonLabel, 20),
+    DialogTitle(83f, 168f, 300f, TextRole.Status, 20),
+    Answer0(105f, 222f, 256f, TextRole.ButtonLabel, 12),
+    Answer1(105f, 288f, 256f, TextRole.ButtonLabel, 12),
+    DialogNote(83f, 328f, 300f, TextRole.Value, 20),
+    Streak(226f, 28f, 40f, TextRole.Hint, 3),
+    BannerTitle(93f, 180f, 280f, TextRole.Status, 18),
+    BannerDetail(93f, 218f, 280f, TextRole.Value, 18),
+    MenuTitle(133f, 106f, 200f, TextRole.Title, 8),
+    TileBall(98f, 178f, 126f, TextRole.ButtonLabel, 8),
+    TileCatch(242f, 178f, 126f, TextRole.ButtonLabel, 8),
+    TileMemo(98f, 262f, 126f, TextRole.ButtonLabel, 8),
+    TileClean(242f, 262f, 126f, TextRole.ButtonLabel, 8),
+    TileType(98f, 336f, 270f, TextRole.ButtonLabel, 12),
+    GameTitle(133f, 52f, 200f, TextRole.Title, 12),
+    GameRecord(113f, 88f, 240f, TextRole.Value, 16),
+    MemoPhase(103f, 241f, 260f, TextRole.Value, 16),
+    TypeEnemy(123f, 152f, 220f, TextRole.Title, 7),
+    Row0(103f, 232f, 260f, TextRole.ButtonLabel, 7),
+    Row1(103f, 292f, 260f, TextRole.ButtonLabel, 7),
+    Row2(103f, 352f, 260f, TextRole.ButtonLabel, 7),
+    SackCount(163f, 296f, 140f, TextRole.Title, 4),
+    SackHint(63f, 334f, 340f, TextRole.Value, 18),
+    ExpHud(40f, 152f, 106f, TextRole.ButtonLabel, 8),
+    ResultScore(83f, 170f, 300f, TextRole.Title, 14),
+    ResultGain(83f, 222f, 300f, TextRole.Status, 14),
+    ResultRecord(83f, 272f, 300f, TextRole.Value, 20),
+    ResultJoy(83f, 314f, 300f, TextRole.Value, 20),
+    DexNumber(183f, 36f, 100f, TextRole.Status, 4),
+    DexName(93f, 90f, 280f, TextRole.Title, 12),
+    DexTypeLeft(110f, 132f, 118f, TextRole.TypeChip, 7),
+    DexTypeRight(238f, 132f, 118f, TextRole.TypeChip, 7),
+    DexTypeOnly(174f, 132f, 118f, TextRole.TypeChip, 7),
+    DexUnknown(183f, 245f, 100f, TextRole.Title, 3),
+    DexMark(63f, 312f, 340f, TextRole.Value, 20),
+    DexBack(120f, 424f, 226f, TextRole.Hint, 17),
+    PromptTitle(93f, 180f, 280f, TextRole.Status, 16),
+    PromptLine(93f, 208f, 280f, TextRole.Value, 18),
+    PromptLater(103f, 250f, 260f, TextRole.ButtonLabel, 12),
+    PromptFight(103f, 304f, 260f, TextRole.ButtonLabel, 12),
+    BattleTitle(133f, 42f, 200f, TextRole.Status, 12),
+    RunButton(190f, 86f, 86f, TextRole.ButtonLabel, 6),
+    PlayerLabel(33f, 128f, 197f, TextRole.Value, 14),
+    EnemyLabel(236f, 128f, 197f, TextRole.Value, 14),
+    PlayerType(59f, 188f, 110f, TextRole.TypeChip, 7),
+    EnemyType(297f, 188f, 110f, TextRole.TypeChip, 7),
+    EnemyMissing(294f, 250f, 60f, TextRole.Title, 1),
+    BattleMessage(63f, 318f, 340f, TextRole.Value, 22),
+    BattleHurt(102f, 214f, 80f, TextRole.Status, 4),
+    BattleRound(193f, 188f, 80f, TextRole.Hint, 4),
+    QuickAttack(79f, 317f, 140f, TextRole.ButtonLabel, 10),
+    HeavyAttack(247f, 317f, 140f, TextRole.ButtonLabel, 10),
+    Attack(66f, 377f, 96f, TextRole.ButtonLabel, 6),
+    Dodge(185f, 377f, 96f, TextRole.ButtonLabel, 6),
+    Rest(304f, 377f, 96f, TextRole.ButtonLabel, 6),
+    BattleRounds(93f, 188f, 280f, TextRole.Value, 16),
+    BattleResult(133f, 312f, 200f, TextRole.Title, 8),
+    BattleDamage(63f, 218f, 340f, TextRole.Value, 22),
+    BattleExtra(63f, 352f, 340f, TextRole.Value, 22),
+    CatchWild(98f, 398f, 128f, TextRole.ButtonLabel, 8),
+    LeaveWild(240f, 398f, 128f, TextRole.ButtonLabel, 8),
+    BattleOk(123f, 398f, 220f, TextRole.ButtonLabel, 8),
 }
 
 object Layout {
@@ -86,6 +169,33 @@ object Layout {
         Action.values()
             .minByOrNull { hypot(x - it.x, y - it.y) }
             ?.takeIf { hypot(x - it.x, y - it.y) <= HIT_RADIUS }
+
+    fun onCta(cta: Cta, x: Float, y: Float): Boolean =
+        if (cta == Cta.Evolve) {
+            inside(x, y, TP.evoLeft, TP.evoTop, TP.evoWidth, TP.evoHeight)
+        } else {
+            inside(x, y, TP.farLeft, TP.farTop, TP.farWidth, TP.farHeight)
+        }
+
+    const val expeditionLeft = 36f
+    const val expeditionTop = 134f
+    const val expeditionWidth = 114f
+    const val expeditionHeight = 36f
+
+    /** The chip that says how the expedition goes. */
+    fun onExpedition(x: Float, y: Float): Boolean =
+        inside(x, y, expeditionLeft, expeditionTop, expeditionWidth, expeditionHeight)
+
+    /** The creature's name, which opens the menu. */
+    fun onName(x: Float, y: Float): Boolean = inside(x, y, TP.cx - 140, 44f, 280f, 44f)
+
+    fun answerTop(index: Int): Float = TP.answerTop + index * (TP.answerHeight + TP.answerGap)
+
+    fun onAnswer(index: Int, x: Float, y: Float): Boolean =
+        inside(x, y, TP.answerLeft, answerTop(index), TP.answerWidth, TP.answerHeight)
+
+    private fun inside(x: Float, y: Float, left: Float, top: Float, width: Float, height: Float) =
+        x >= left && x <= left + width && y >= top && y <= top + height
 
     /** Column of the food menu: 0..2 are berries, 3 is candy. */
     fun foodAt(x: Float, y: Float): Int? {
