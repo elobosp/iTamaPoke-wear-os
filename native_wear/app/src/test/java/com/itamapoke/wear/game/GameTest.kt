@@ -15,6 +15,7 @@ private class RecordingCore : PetCore {
     override fun exportState(): ByteArray { calls += "export"; return state }
     override fun tick(nowMs: Int) { calls += "tick:$nowMs" }
     override fun resume(nowMs: Int) { calls += "resume:$nowMs" }
+    override fun setClock(nowMs: Int) { calls += "clock:$nowMs" }
 }
 
 class GameTest {
@@ -101,6 +102,27 @@ class GameTest {
         core.calls.clear()
         g.pause(500_000)
         assertEquals(listOf("resume:500000", "export"), core.calls)
+    }
+
+    @Test fun a_decision_after_a_frozen_dialog_sets_the_clock_first() {
+        val g = game()
+        g.start(0)
+        g.frame(30_000, frozen = true)
+        core.calls.clear()
+        g.act(30_000) { core.calls += "evolve" }
+        assertEquals(listOf("clock:30000", "evolve"), core.calls)
+    }
+
+    @Test fun a_decision_after_a_long_absence_applies_it_before_not_after() {
+        // Resuming reloads the pet and cancels any ceremony, so it cannot
+        // come after the decision.
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.act(500_000) { core.calls += "farewell" }
+        g.frame(500_050)
+        assertEquals(listOf("resume:500000", "clock:500000", "farewell"), core.calls.take(3))
+        assertEquals(1, core.calls.count { it.startsWith("resume") })
     }
 
     @Test fun start_twice_loads_only_once() {

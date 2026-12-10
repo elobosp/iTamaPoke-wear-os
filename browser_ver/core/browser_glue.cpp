@@ -105,6 +105,12 @@ void tp_tick(uint32_t nowMs) {
   gPet.update(g_millis);
 }
 
+// Moves the clock without running any game time, for a host that froze the
+// pet while the player read a dialog: what they decide starts from now, so its
+// animation is not already over. The next tp_tick() replays the missed time.
+EMSCRIPTEN_KEEPALIVE
+void tp_set_clock(uint32_t nowMs) { g_millis = nowMs; }
+
 // For a host that stopped calling tp_tick() for a long while but kept this
 // module alive (an Android app in the background): do what a fresh launch
 // does. Without it the same gap is walked twice -- syncClock() applies it with

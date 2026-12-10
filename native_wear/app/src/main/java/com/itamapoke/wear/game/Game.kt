@@ -11,6 +11,9 @@ interface PetCore {
 
     /** The core stayed alive without ticks for a while; see tp_resume. */
     fun resume(nowMs: Int)
+
+    /** Moves the clock without running game time; see tp_set_clock. */
+    fun setClock(nowMs: Int)
 }
 
 private const val AUTOSAVE_MS = 15_000L
@@ -57,6 +60,16 @@ class Game(
             lastSaveMs = nowMs
             saveNow(nowMs)
         }
+    }
+
+    /** Runs what the player decided in a dialog that froze the pet. Time away
+     *  goes in first (resuming afterwards would cancel the ceremony), then
+     *  the clock, so the animation starts now. */
+    fun act(nowMs: Long, decision: () -> Unit) {
+        if (!started) return
+        catchUp(nowMs)
+        core.setClock(nowMs.toInt())
+        decision()
     }
 
     fun pause(nowMs: Long) = saveNow(nowMs)

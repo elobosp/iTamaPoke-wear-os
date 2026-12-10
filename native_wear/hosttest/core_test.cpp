@@ -28,6 +28,9 @@ int tp_energy();
 int tp_hygiene();
 int tp_care_mistakes();
 int tp_can_runaway();
+int tp_ceremony();
+void tp_release();
+void tp_set_clock(uint32_t nowMs);
 }
 extern void (*tp_sfx_hook)(int);
 
@@ -164,6 +167,25 @@ static void killed_process_matches(const char *path) {
   CHECK(stats() == expected);
 }
 
+// A decision dialog freezes the pet's clock by not ticking. What the player
+// then decides must start now, not when the dialog opened.
+static void a_late_goodbye_is_not_already_over() {
+  tp_seed_random(5);
+  uint32_t ms = 1000;
+  tp_tick(ms);
+  tp_choose_starter(258);
+  for (int i = 0; i < 5; i++) {
+    ms += 60000;
+    g_fake_epoch += 60;
+    tp_tick(ms);
+  }
+  ms += 30000;  // thirty seconds reading the dialog
+  tp_set_clock(ms);
+  tp_release();
+  tp_tick(ms + 100);
+  CHECK(tp_ceremony() == 3);
+}
+
 static void writePhase(const char *path) {
   sfx_reaches_the_hook();
   imported_keys_survive_export();
@@ -223,6 +245,7 @@ int main(int argc, char **argv) {
   std::printf("core_test %s\n", argv[1]);
   if (std::strcmp(argv[1], "write") == 0) writePhase(argv[2]);
   else if (std::strcmp(argv[1], "read") == 0) readPhase(argv[2]);
+  else if (std::strcmp(argv[1], "late") == 0) a_late_goodbye_is_not_already_over();
   else if (std::strcmp(argv[1], "away") == 0) absence_is_applied_once(argv[2]);
   else killed_process_matches(argv[2]);
   std::printf(g_failures ? "  %d FAILED\n" : "  OK\n", g_failures);
