@@ -112,6 +112,14 @@ enum class TextSlot(
     ResultGain(83f, 222f, 300f, TextRole.Status, 14),
     ResultRecord(83f, 272f, 300f, TextRole.Value, 20),
     ResultJoy(83f, 314f, 300f, TextRole.Value, 20),
+    DexNumber(183f, 36f, 100f, TextRole.Status, 4),
+    DexName(93f, 90f, 280f, TextRole.Title, 12),
+    DexTypeLeft(110f, 132f, 118f, TextRole.TypeChip, 7),
+    DexTypeRight(238f, 132f, 118f, TextRole.TypeChip, 7),
+    DexTypeOnly(174f, 132f, 118f, TextRole.TypeChip, 7),
+    DexUnknown(183f, 245f, 100f, TextRole.Title, 3),
+    DexMark(63f, 312f, 340f, TextRole.Value, 20),
+    DexBack(143f, 434f, 180f, TextRole.Hint, 12),
     PromptTitle(93f, 180f, 280f, TextRole.Status, 16),
     PromptLine(93f, 208f, 280f, TextRole.Value, 18),
     PromptLater(103f, 250f, 260f, TextRole.ButtonLabel, 12),
@@ -165,6 +173,9 @@ object Layout {
         } else {
             inside(x, y, TP.farLeft, TP.farTop, TP.farWidth, TP.farHeight)
         }
+
+    /** The creature's name, which opens the Pokedex. */
+    fun onName(x: Float, y: Float): Boolean = inside(x, y, TP.cx - 140, 44f, 280f, 44f)
 
     fun answerTop(index: Int): Float = TP.answerTop + index * (TP.answerHeight + TP.answerGap)
 

@@ -6,6 +6,7 @@ import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.audio.CryPlayer
 import com.itamapoke.wear.audio.Sound
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.core.CoreExtras
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var game: Game
     private lateinit var mons: MonsDir
     private lateinit var sound: Sound
+    private val cry = CryPlayer()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +37,7 @@ class MainActivity : ComponentActivity() {
         // One bezel click scrolls this far, so it moves the focus one slot.
         val clickPx = ViewConfiguration.get(this).scaledVerticalScrollFactor
         val focus = FocusRing(Action.values().size, clickPx)
-        setContent { PetScene(game, mons, focus, sound::play) }
+        setContent { PetScene(game, mons, focus, sound::play, cry) }
     }
 
     override fun onResume() {
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         game.pause(SystemClock.elapsedRealtime())
         sound.release()
+        cry.stop()
         super.onPause()
     }
 }

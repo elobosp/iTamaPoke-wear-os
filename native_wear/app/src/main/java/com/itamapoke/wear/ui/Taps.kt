@@ -15,6 +15,10 @@ sealed interface Command {
     object Caress : Command
     data class Ask(val dialog: Dialog) : Command
     object OpenGames : Command
+    object OpenDex : Command
+
+    /** The button inside the Pokedex. */
+    object PressDex : Command
 
     /** The button on the play menu. */
     object PressGame : Command
@@ -40,6 +44,7 @@ object Taps {
         }
         if (isEgg) return Command.TapEgg
         if (cta != null && Layout.onCta(cta, x, y)) return of(cta)
+        if (Layout.onName(x, y)) return Command.OpenDex
         Layout.hitTest(x, y)?.let { action ->
             return if (sleeping && action != Action.Light) Command.None else of(action)
         }
@@ -56,10 +61,12 @@ object Taps {
         focused: Action?,
         focusedFood: Int,
         cta: Cta? = null,
+        menuFocused: Boolean = false,
     ): Command = when {
         feedOpen -> food(focusedFood)
         isEgg -> Command.TapEgg
         sleeping -> Command.ToggleLight
+        menuFocused -> Command.OpenDex
         // No action focused: the ring is on the big button.
         focused == null -> cta?.let { of(it) } ?: Command.None
         else -> of(focused)

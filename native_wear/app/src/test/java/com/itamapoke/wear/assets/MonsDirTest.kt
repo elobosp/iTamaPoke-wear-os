@@ -94,4 +94,24 @@ class MonsDirTest {
         m.clearCache()
         assertNotNull(m.sprite(1, false))
     }
+
+    @Test fun entry_texts_follow_the_language_and_fall_back_to_english() {
+        put("mons/p001.bin", tiny(1))
+        put("mons/dex_entries_en.txt", "1|A seed.".toByteArray())
+        put("mons/dex_entries_es.txt", "1|Una semilla.".toByteArray())
+        val mons = MonsDir(tmp.root)
+        assertEquals("Una semilla.", mons.entry(1, "es"))
+        assertEquals("A seed.", mons.entry(1, "pt"))
+        assertNull(mons.entry(2, "es"))
+    }
+
+    @Test fun a_cry_is_found_whatever_its_container() {
+        put("mons/p001.bin", tiny(1))
+        put("mons/psnd001.m4a", byteArrayOf(1))
+        put("mons/psnd002.ogg", byteArrayOf(1))
+        val mons = MonsDir(tmp.root)
+        assertEquals("psnd001.m4a", mons.cry(1)?.name)
+        assertEquals("psnd002.ogg", mons.cry(2)?.name)
+        assertNull(mons.cry(3))
+    }
 }

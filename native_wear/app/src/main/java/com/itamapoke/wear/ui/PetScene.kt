@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,10 +30,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalView
 import com.itamapoke.wear.assets.MonsDir
+import com.itamapoke.wear.audio.CryPlayer
 import com.itamapoke.wear.battle.BattleStep
 import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.battle.NativeBattle
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.dex.Pokedex
 import com.itamapoke.wear.game.Game
 import com.itamapoke.wear.games.Arcade
 import com.itamapoke.wear.games.GameKind
@@ -49,7 +52,7 @@ private const val HOLD_MS = 3_000L
 private const val DENY = 7
 
 @Composable
-fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
+fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit, cry: CryPlayer) {
     val renderer = remember(mons) { PetRenderer(mons) }
     val foodFocus = remember { FocusRing(4, focus.stepPx) }
     val starters = remember {
@@ -74,6 +77,14 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         )
     }
     val view = LocalView.current
+    val pokedex = remember {
+        Pokedex(
+            Core.tp_dex_count(),
+            raised = { Core.tp_dex_registered(it) != 0 },
+            caught = { Core.tp_dex_caught(it) != 0 },
+            stepPx = focus.stepPx,
+        )
+    }
     val encounter = remember { Encounter(NativeBattle, focus.stepPx) }
 
     /** An animation owns the screen and nothing can be pressed. */
@@ -89,6 +100,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 Core.tp_wants_farewell() != 0,
             )
         }
+
+    /** The ring's last slot is the creature's name. */
+    fun onName() = focus.index == focus.count - 1
+
+    fun playCry(dex: Int) {
+        mons.cry(dex)?.let { cry.toggle(dex, it) }
+    }
 
     fun decide(accept: Boolean) {
         val asked = dialog ?: return
@@ -139,8 +157,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 dialog = command.dialog
             }
             Command.OpenGames -> arcade.openMenu()
+            Command.OpenDex -> {
+                menuUntil = 0
+                pokedex.open()
+            }
             Command.PressBattle -> encounter.press(SystemClock.elapsedRealtime())
             Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
+            Command.PressDex -> if (pokedex.isOpen) pokedex.press()?.let { playCry(it) }
             Command.Accept -> decide(true)
             Command.Decline -> decide(false)
             is Command.FeedBerry -> {
@@ -176,7 +199,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 arcade.tick(now, now - frameMs)?.let(sfx)
                 cta = currentCta()
                 // A wild creature only turns up on an idle pet that could fight.
-                val ready = !arcade.open && dialog == null && cta == null && !busy() &&
+                val ready = !arcade.open && !pokedex.isOpen && dialog == null && cta == null && !busy() &&
                     now >= menuUntil && Core.tp_awaiting_starter() == 0 &&
                     Core.tp_is_egg() == 0 && Core.tp_sleeping() == 0
                 Core.tp_battle_check_wild(if (ready) 1 else 0)
@@ -190,7 +213,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 }
                 // Watching a sequence or a clock must not dim the screen.
                 view.keepScreenOn = arcade.awake(now) || encounter.awake(now)
-                focus.resize(Action.values().size + if (cta != null) 1 else 0)
+                focus.resize(Action.values().size + (if (cta != null) 1 else 0) + 1)
                 if (Core.tp_awaiting_starter() == 0 && Core.tp_is_egg() == 0) {
                     val sprite = renderer.petSprite()
                     behaviour.advance(now, sprite, Core.tp_mood())
@@ -220,6 +243,14 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     BackHandler {
         val starting = Core.tp_awaiting_starter() != 0
         if (!starting && busy()) return@BackHandler
+        if (pokedex.isOpen) {
+            // One press chooses, two go back, so the first one waits.
+            clicks.press(SystemClock.elapsedRealtime(), true, Command.PressDex)?.let {
+                cry.stop()
+                pokedex.back()
+            }
+            return@BackHandler
+        }
         if (!starting && !arcade.open) {
             val now = SystemClock.elapsedRealtime()
             encounter.sync(now)
@@ -260,6 +291,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 focused = Action.values().getOrNull(focus.index),
                 focusedFood = foodFocus.index,
                 cta = cta,
+                menuFocused = onName(),
             )
         }
         val now = SystemClock.elapsedRealtime()
@@ -283,6 +315,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
     Canvas(
         Modifier
             .fillMaxSize()
@@ -291,6 +324,10 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 clicks.cancel()
                 when {
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
+                    pokedex.isOpen -> {
+                        cry.stop()
+                        pokedex.rotate(delta)
+                    }
                     arcade.open -> arcade.rotate(delta)
                     encounter.step != null -> encounter.rotate(delta)
                     dialog != null -> dialogFocus.onRotary(delta)
@@ -315,7 +352,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     onPress = { at ->
                         held = false
                         val p = units(at)
-                        if (Core.tp_awaiting_starter() == 0 && !arcade.open &&
+                        if (Core.tp_awaiting_starter() == 0 && !arcade.open && !pokedex.isOpen &&
                             encounter.step == null &&
                             tapCommand(p.x, p.y) == Command.Caress &&
                             withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
@@ -329,7 +366,21 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                             clicks.cancel()
                             val p = units(at)
                             val now = SystemClock.elapsedRealtime()
-                            if (arcade.open) {
+                            val shown = pokedex.detail
+                            if (shown != null) {
+                                when {
+                                    DexLayout.onBack(p.y) -> {
+                                        cry.stop()
+                                        pokedex.back()
+                                    }
+                                    DexLayout.onDots(p.y) -> {
+                                        cry.stop()
+                                        pokedex.showPage(if (p.x < TP.cx) 0 else 1)
+                                    }
+                                    pokedex.page == 0 && pokedex.known(shown) &&
+                                        DexLayout.onCry(p.x, p.y) -> playCry(shown)
+                                }
+                            } else if (arcade.open) {
                                 arcade.tap(p.x, p.y, now)?.let(sfx)
                             } else if (Core.tp_awaiting_starter() != 0 ||
                                 !encounter.tap(p.x, p.y, now)
@@ -346,11 +397,20 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     onDragStart = { dragged = 0f },
                     onDragEnd = {
                         val units = dragged / (size.width / TP.screen)
-                        if (Core.tp_awaiting_starter() != 0 && kotlin.math.abs(units) > SWIPE_UNITS) {
-                            val step = if (units < 0) 1 else -1
+                        if (kotlin.math.abs(units) <= SWIPE_UNITS) return@detectHorizontalDragGestures
+                        val step = if (units < 0) 1 else -1
+                        if (Core.tp_awaiting_starter() != 0) {
                             starters.showPage(
                                 Taps.page(starters.page, step, Core.tp_starter_count()),
                             )
+                        } else if (pokedex.detail != null) {
+                            cry.stop()
+                            pokedex.showPage(pokedex.page + step)
+                        } else if (!arcade.open && !pokedex.isOpen && encounter.step == null &&
+                            dialog == null && !busy() && Core.tp_is_egg() == 0 &&
+                            frameMs >= menuUntil
+                        ) {
+                            run(Command.OpenDex)  // the web build's sideways swipe
                         }
                     },
                 ) { _, amount -> dragged += amount }
@@ -376,7 +436,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         val ui = SceneUi(
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
             behaviour.pose, bath, cta, dialog, dialogFocus.index, arcade.takeIf { it.open },
-            encounter,
+            encounter, pokedex.detail, pokedex.page,
+            pokedex.detail?.let { cry.progress(it) }, onName(),
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
@@ -387,6 +448,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             renderer.draw(canvas, now, hour, ui)
             canvas.restoreToCount(saved)
         }
+    }
+    // Over the canvas, which keeps the bezel's focus.
+    if (pokedex.isOpen && pokedex.detail == null) DexList(pokedex, mons)
     }
 }
 
