@@ -3,6 +3,7 @@ package com.itamapoke.wear.game
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
@@ -66,7 +67,8 @@ class GameTest {
         g.start(0)
         core.calls.clear()
         g.frame(100, frozen = true)
-        assertEquals(emptyList<String>(), core.calls)
+        // It stores the pet as the dialog opens, but runs no time.
+        assertEquals(listOf("export"), core.calls)
     }
 
     @Test fun pause_saves() {
@@ -123,6 +125,32 @@ class GameTest {
         g.frame(500_050)
         assertEquals(listOf("resume:500000", "clock:500000", "farewell"), core.calls.take(3))
         assertEquals(1, core.calls.count { it.startsWith("resume") })
+    }
+
+    @Test fun an_answer_with_no_ceremony_is_applied_before_the_time_away() {
+        // Replaying the minutes first would wear the bars and refuse to evolve.
+        val g = game()
+        g.start(0)
+        g.frame(30_000, frozen = true)
+        core.calls.clear()
+        g.act(500_000, awayFirst = false) { core.calls += "evolve" }
+        assertEquals(listOf("clock:500000", "evolve", "resume:500000"), core.calls)
+    }
+
+    @Test fun nothing_is_stamped_while_a_decision_is_pending() {
+        // Going to the background must not apply the time the dialog froze.
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.frame(30_000, frozen = true)
+        g.frame(30_050, frozen = true)
+        assertEquals(listOf("export"), core.calls)  // once, as the dialog opens
+        core.calls.clear()
+        g.pause(500_000)
+        assertEquals(emptyList<String>(), core.calls)
+        g.frame(500_050)
+        g.pause(500_100)
+        assertTrue("export" in core.calls)
     }
 
     @Test fun start_twice_loads_only_once() {

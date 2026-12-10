@@ -20,7 +20,6 @@ sealed interface Command {
     object PressGame : Command
     object Accept : Command
     object Decline : Command
-    object Runaway : Command
 }
 
 object Taps {
@@ -66,20 +65,20 @@ object Taps {
     /** A tap while [dialog] is open. Only the release question closes by
      *  tapping elsewhere, as in the web build. */
     fun dialog(x: Float, y: Float, dialog: Dialog): Command = when {
-        Layout.onAnswer(0, x, y) -> Command.Accept
-        Layout.onAnswer(1, x, y) -> Command.Decline
+        Layout.onAnswer(dialog.acceptRow, x, y) -> Command.Accept
+        Layout.onAnswer(dialog.safeRow, x, y) -> Command.Decline
         dialog == Dialog.Release -> Command.CloseMenu
         else -> Command.None
     }
 
-    /** The button on the focused answer: 0 is the first, 1 the second. */
-    fun confirmDialog(focused: Int): Command =
-        if (focused == 0) Command.Accept else Command.Decline
+    /** The button on the focused answer: [focused] is its row. */
+    fun confirmDialog(focused: Int, dialog: Dialog): Command =
+        if (focused == dialog.acceptRow) Command.Accept else Command.Decline
 
     private fun of(cta: Cta) = when (cta) {
         Cta.Evolve -> Command.Ask(Dialog.Evolve)
         Cta.Farewell -> Command.Ask(Dialog.Farewell)
-        Cta.Runaway -> Command.Runaway
+        Cta.Runaway -> Command.Ask(Dialog.Runaway)
     }
 
     private fun food(column: Int) =

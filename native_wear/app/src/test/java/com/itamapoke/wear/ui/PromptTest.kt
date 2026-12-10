@@ -1,6 +1,8 @@
 package com.itamapoke.wear.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -24,8 +26,10 @@ class PromptTest {
         assertEquals(Command.Ask(Dialog.Farewell), idle(40f, 205f, Cta.Farewell))
     }
 
-    @Test fun a_runaway_leaves_at_once() =
-        assertEquals(Command.Runaway, idle(233f, 205f, Cta.Runaway))
+    @Test fun a_runaway_asks_too() {
+        assertEquals(Command.Ask(Dialog.Runaway), idle(233f, 205f, Cta.Runaway))
+        assertEquals(Command.Ask(Dialog.Runaway), confirm(Cta.Runaway))
+    }
 
     @Test fun without_the_big_button_the_same_spot_pets() =
         assertEquals(Command.Caress, idle(233f, 204f, null))
@@ -35,10 +39,31 @@ class PromptTest {
         assertEquals(Command.None, confirm(null))
     }
 
-    @Test fun dialog_buttons_accept_and_decline() {
+    @Test fun evolving_is_the_top_answer() {
+        assertEquals(Command.Accept, tap(233f, 222f, Dialog.Evolve))
+        assertEquals(Command.Decline, tap(233f, 288f, Dialog.Evolve))
+    }
+
+    @Test fun losing_the_pet_is_never_where_the_finger_already_is() {
+        // The big button and the pet are under the top answer: a second
+        // touch there must keep the pet.
+        for (d in listOf(Dialog.Farewell, Dialog.Release, Dialog.Runaway)) {
+            assertEquals(Command.Decline, tap(233f, 222f, d))
+            assertEquals(Command.Accept, tap(233f, 288f, d))
+        }
+    }
+
+    @Test fun every_dialog_starts_on_its_safe_answer() {
         for (d in Dialog.values()) {
-            assertEquals(Command.Accept, tap(233f, 222f, d))
-            assertEquals(Command.Decline, tap(233f, 288f, d))
+            assertEquals(Command.Decline, Taps.confirmDialog(d.safeRow, d))
+        }
+    }
+
+    @Test fun only_goodbyes_start_a_ceremony() {
+        assertFalse(Dialog.Evolve.startsCeremony(accept = true))
+        for (d in listOf(Dialog.Farewell, Dialog.Release, Dialog.Runaway)) {
+            assertTrue(d.startsCeremony(accept = true))
+            assertFalse(d.startsCeremony(accept = false))
         }
     }
 
@@ -49,14 +74,14 @@ class PromptTest {
     }
 
     @Test fun the_button_picks_the_focused_dialog_answer() {
-        assertEquals(Command.Accept, Taps.confirmDialog(0))
-        assertEquals(Command.Decline, Taps.confirmDialog(1))
+        assertEquals(Command.Accept, Taps.confirmDialog(0, Dialog.Evolve))
+        assertEquals(Command.Decline, Taps.confirmDialog(1, Dialog.Evolve))
+        assertEquals(Command.Accept, Taps.confirmDialog(1, Dialog.Release))
     }
 
     @Test fun decisions_leave_the_sound_to_the_core() {
         assertNull(soundFor(Command.Accept, sleeping = false))
         assertNull(soundFor(Command.Decline, sleeping = false))
-        assertNull(soundFor(Command.Runaway, sleeping = false))
         assertEquals(0, soundFor(Command.Ask(Dialog.Release), sleeping = false))
     }
 }

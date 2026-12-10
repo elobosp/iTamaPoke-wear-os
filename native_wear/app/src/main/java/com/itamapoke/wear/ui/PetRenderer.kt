@@ -238,6 +238,13 @@ class PetRenderer(private val mons: MonsDir) {
                     Core.tp_farewell_stay_text() to Tone.Ok,
                 )
             }
+            Dialog.Runaway -> {
+                title = Core.tp_runaway_button_text()
+                answers = listOf(
+                    Core.tp_yes_text() to Tone.Danger,
+                    Core.tp_no_text() to Tone.Neutral,
+                )
+            }
             Dialog.Release -> {
                 title = Core.tp_release_question()
                 answers = listOf(
@@ -247,7 +254,9 @@ class PetRenderer(private val mons: MonsDir) {
             }
         }
         write(c, TextSlot.DialogTitle, title)
-        answers.forEachIndexed { i, (label, tone) ->
+        // [answers] is yes then no; which row each takes depends on the dialog.
+        answers.forEachIndexed { answer, (label, tone) ->
+            val i = if (answer == 0) dialog.acceptRow else dialog.safeRow
             val top = Layout.answerTop(i)
             roundRect(c, TP.answerLeft, top, TP.answerWidth, TP.answerHeight, 14f, tone.fill)
             if (i == focus) {

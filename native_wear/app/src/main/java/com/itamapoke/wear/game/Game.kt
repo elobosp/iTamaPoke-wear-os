@@ -51,9 +51,15 @@ class Game(
         return saved == null
     }
 
+    private var paused = false  // a decision is pending
+
     /** [frozen]: a decision dialog is open, so time must not pass for the pet. */
     fun frame(nowMs: Long, frozen: Boolean = false) {
-        if (!started || frozen) return
+        if (!started) return
+        // Stored once as the dialog opens; saveNow does nothing until it closes.
+        if (frozen && !paused) saveNow(nowMs)
+        paused = frozen
+        if (frozen) return
         catchUp(nowMs)
         core.tick(nowMs.toInt())
         if (nowMs - lastSaveMs >= AUTOSAVE_MS) {
@@ -62,14 +68,17 @@ class Game(
         }
     }
 
-    /** Runs what the player decided in a dialog that froze the pet. Time away
-     *  goes in first (resuming afterwards would cancel the ceremony), then
-     *  the clock, so the animation starts now. */
-    fun act(nowMs: Long, decision: () -> Unit) {
+    /** Runs what the player decided in a dialog, on a clock set to now so its
+     *  animation is not already over. [awayFirst]: it starts a ceremony, which
+     *  resuming afterwards would cancel. Otherwise the decision comes before
+     *  the time away, which could wear the pet out of what was offered. */
+    fun act(nowMs: Long, awayFirst: Boolean = true, decision: () -> Unit) {
         if (!started) return
-        catchUp(nowMs)
+        paused = false
+        if (awayFirst) catchUp(nowMs)
         core.setClock(nowMs.toInt())
         decision()
+        if (!awayFirst) catchUp(nowMs)
     }
 
     fun pause(nowMs: Long) = saveNow(nowMs)
@@ -77,7 +86,7 @@ class Game(
     fun saveNow(nowMs: Long) {
         // Before start() the core holds defaults, which must never replace a
         // save that has not been loaded yet.
-        if (!started) return
+        if (!started || paused) return
         // Exporting stamps the state as current, so time away goes in first.
         catchUp(nowMs)
         store.write(core.exportState())

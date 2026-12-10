@@ -90,7 +90,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         val asked = dialog ?: return
         dialog = null
         val now = SystemClock.elapsedRealtime()
-        game.act(now) {
+        game.act(now, awayFirst = asked.startsCeremony(accept)) {
             when (asked) {
                 Dialog.Evolve -> when {
                     !accept -> Core.tp_decline_evolve()
@@ -100,6 +100,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 Dialog.Farewell ->
                     if (accept) Core.tp_start_farewell() else Core.tp_decline_farewell()
                 Dialog.Release -> if (accept) Core.tp_release()
+                Dialog.Runaway -> if (accept) Core.tp_start_runaway()
             }
         }
         game.saveNow(now)
@@ -129,7 +130,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             is Command.Ask -> {
                 menuUntil = 0
                 dialogFocus.reset()
-                dialogFocus.onRotary(dialogFocus.stepPx)  // starts on the safe answer
+                if (command.dialog.safeRow == 1) dialogFocus.onRotary(dialogFocus.stepPx)
                 releaseUntil = SystemClock.elapsedRealtime() + RELEASE_MS
                 dialog = command.dialog
             }
@@ -137,11 +138,6 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
             Command.Accept -> decide(true)
             Command.Decline -> decide(false)
-            Command.Runaway -> {
-                val now = SystemClock.elapsedRealtime()
-                game.act(now) { Core.tp_start_runaway() }
-                game.saveNow(now)
-            }
             is Command.FeedBerry -> {
                 Core.tp_feed_berry(command.color)
                 menuUntil = 0
@@ -218,7 +214,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         }
         val confirm = when {
             starting -> starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
-            dialog != null -> Taps.confirmDialog(dialogFocus.index)
+            dialog != null -> Taps.confirmDialog(dialogFocus.index, dialog!!)
             else -> Taps.confirm(
                 isEgg = Core.tp_is_egg() != 0,
                 sleeping = Core.tp_sleeping() != 0,
