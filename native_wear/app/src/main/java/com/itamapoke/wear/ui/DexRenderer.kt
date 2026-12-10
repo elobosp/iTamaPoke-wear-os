@@ -17,8 +17,8 @@ private val MASTHEAD = rgb565ToArgb(0xD8E4)
 /** Where the cry button and the page dots are, for drawing and for touch. */
 object DexLayout {
     fun onCry(x: Float, y: Float) = x in 148f..318f && y in 328f..384f
-    fun onDots(y: Float) = y in 390f..420f
-    fun onBack(y: Float) = y > 420f
+    fun onDots(y: Float) = y in 386f..412f
+    fun onBack(y: Float) = y > 412f
 }
 
 fun Thumb.toBitmap(): Bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)
@@ -60,7 +60,7 @@ internal fun PetRenderer.drawDexDetail(
     for (i in 0 until 2) {
         val x = TP.cx - 14 + i * 28
         fill.color = if (i == page) Palette.ink else Palette.track
-        c.drawCircle(x, 404f, if (i == page) 8f else 7f, fill)
+        c.drawCircle(x, 396f, if (i == page) 8f else 7f, fill)
     }
     write(c, TextSlot.DexBack, Core.tp_detail_back_text())
 }

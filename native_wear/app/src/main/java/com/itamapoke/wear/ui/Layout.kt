@@ -119,7 +119,7 @@ enum class TextSlot(
     DexTypeOnly(174f, 132f, 118f, TextRole.TypeChip, 7),
     DexUnknown(183f, 245f, 100f, TextRole.Title, 3),
     DexMark(63f, 312f, 340f, TextRole.Value, 20),
-    DexBack(143f, 434f, 180f, TextRole.Hint, 12),
+    DexBack(120f, 424f, 226f, TextRole.Hint, 17),
     PromptTitle(93f, 180f, 280f, TextRole.Status, 16),
     PromptLine(93f, 208f, 280f, TextRole.Value, 18),
     PromptLater(103f, 250f, 260f, TextRole.ButtonLabel, 12),

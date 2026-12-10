@@ -66,6 +66,10 @@ class LayoutTest {
         assertTrue("$plateBottom", plateBottom <= BattleButton.Catch.top)
     }
 
+    @Test fun the_pokedex_back_hint_holds_its_longest_translation() {
+        assertTrue(TextSlot.DexBack.minChars >= "toque para voltar".length)
+    }
+
     @Test fun food_menu_columns() {
         assertEquals(0, Layout.foodAt(110f, 300f))
         assertEquals(1, Layout.foodAt(170f, 300f))
