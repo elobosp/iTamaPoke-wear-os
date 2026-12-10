@@ -92,6 +92,9 @@ enum class TextSlot(
     Answer0(105f, 222f, 256f, TextRole.ButtonLabel, 12),
     Answer1(105f, 288f, 256f, TextRole.ButtonLabel, 12),
     DialogNote(83f, 328f, 300f, TextRole.Value, 20),
+    Streak(226f, 28f, 40f, TextRole.Hint, 3),
+    BannerTitle(93f, 180f, 280f, TextRole.Status, 18),
+    BannerDetail(93f, 218f, 280f, TextRole.Value, 18),
 }
 
 object Layout {

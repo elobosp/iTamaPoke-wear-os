@@ -6,6 +6,7 @@ package com.itamapoke.wear.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import com.itamapoke.wear.assets.MonsDir
@@ -117,6 +118,7 @@ class PetRenderer(private val mons: MonsDir) {
             return
         }
 
+        drawStreak(c, night)
         drawPet(c, ui.pose, petSprite(), species, night)
         drawBath(c, nowMs, ui.bath)
         if (Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, ui.pose.x + 50f, 114f, 2f)
@@ -144,12 +146,47 @@ class PetRenderer(private val mons: MonsDir) {
             }
         }
 
+        drawBanner(c)
         ui.cta?.let {
             drawCta(c, nowMs, it, focused = !ui.feedOpen && focused == Action.values().size)
         }
         if (sleeping) write(c, TextSlot.Sleeping, "Zz", night = true)
         if (ui.feedOpen) drawFeedMenu(c, ui.foodFocus)
         ui.dialog?.let { drawDialog(c, it, ui.dialogFocus) }
+    }
+
+    /** Flame and days in a row of care, above the name. */
+    private fun drawStreak(c: Canvas, night: Boolean) {
+        val days = Core.tp_streak()
+        if (days < 1) return
+        val x = TP.cx - 36f
+        val path = Path()
+        fun flame(top: Float, half: Float, color: Int) {
+            path.rewind()
+            path.moveTo(x + 8f, top)
+            path.lineTo(x + 8f - half, 38f)
+            path.lineTo(x + 8f + half, 38f)
+            path.close()
+            fill.color = color
+            c.drawPath(path, fill)
+        }
+        flame(18f, 9f, Palette.barBad)
+        flame(26f, 5f, Palette.barWarn)
+        write(c, TextSlot.Streak, days.toString(), night, centred = false, plate = true)
+    }
+
+    /** A new medal or a streak milestone, for as long as the core says. */
+    private fun drawBanner(c: Canvas) {
+        val medal = if (Core.tp_show_medal() != 0) Core.tp_new_medal_name() else ""
+        val (title, detail) = when {
+            medal.isNotEmpty() -> Core.tp_medal_banner_title() to medal
+            Core.tp_show_milestone() != 0 -> Core.tp_milestone_title() to Core.tp_milestone_line()
+            else -> return
+        }
+        roundRect(c, 73f, 150f, 320f, 96f, 16f, Palette.barWarn)
+        outline(c, 73f, 150f, 320f, 96f, 16f, Palette.ink, 2f)
+        write(c, TextSlot.BannerTitle, title, color = Palette.ink)
+        write(c, TextSlot.BannerDetail, detail, color = Palette.ink)
     }
 
     /** The pulsing button for an evolution or an ending. */
