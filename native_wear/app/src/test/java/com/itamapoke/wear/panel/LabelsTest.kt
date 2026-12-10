@@ -1,6 +1,8 @@
 package com.itamapoke.wear.panel
 
+import com.itamapoke.wear.audio.SoundMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // The core's strings for these are the web's: "SET TIME" for the settings
@@ -22,5 +24,20 @@ class LabelsTest {
         assertEquals("AYUDA", helpLabel(0))
         assertEquals("HELP", helpLabel(1))
         assertEquals("HELP", helpLabel(99))
+    }
+
+    @Test fun the_sound_row_says_what_it_is_and_what_is_on() {
+        assertEquals("SONIDO", soundTitle(0))
+        assertEquals("ACTIVADO", soundValue(SoundMode.Full, 0))
+        assertEquals("SOLO VIBRACIÓN", soundValue(SoundMode.Vibrate, 0))
+        assertEquals("APAGADO", soundValue(SoundMode.Silent, 0))
+    }
+
+    @Test fun every_language_names_the_three_sound_settings_apart() {
+        for (language in 0..7) {
+            assertTrue(soundTitle(language).isNotEmpty())
+            assertEquals(3, SoundMode.values().map { soundValue(it, language) }.toSet().size)
+        }
+        assertEquals("OFF", soundValue(SoundMode.Silent, 99))
     }
 }

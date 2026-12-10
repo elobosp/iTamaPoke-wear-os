@@ -320,7 +320,11 @@ private fun trainChoice(ui: PanelActions): PanelContent {
 private fun settings(ui: PanelActions) = PanelContent(
     settingsLabel(Core.tp_language()),
     listOf(
-        Row(Core.tp_sound_mode_label(ui.soundMode().ordinal), tone = Tone.Neutral) { ui.cycleSound() },
+        Row(
+            soundTitle(Core.tp_language()),
+            soundValue(ui.soundMode(), Core.tp_language()),
+            Tone.Neutral,
+        ) { ui.cycleSound() },
         Row(
             Core.tp_lang_label(),
             LANGUAGE_CODES.getOrElse(Core.tp_language()) { "?" },

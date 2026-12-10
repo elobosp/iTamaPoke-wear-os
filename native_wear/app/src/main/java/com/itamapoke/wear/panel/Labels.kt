@@ -1,6 +1,8 @@
 // Screen texts the core has no fitting string for.
 package com.itamapoke.wear.panel
 
+import com.itamapoke.wear.audio.SoundMode
+
 // In tp_set_language's order: es, en, fr, de, it, pt, ko, Korean dex names.
 private val CARD = listOf("FICHA", "CARD", "FICHE", "KARTE", "SCHEDA", "FICHA", "카드", "CARD")
 private val PROFILE =
@@ -12,6 +14,26 @@ private val SETTINGS = listOf(
 private val RENAME = listOf(
     "RENOMBRAR", "RENAME", "RENOMMER", "UMBENENNEN", "RINOMINA", "RENOMEAR", "이름 변경", "RENAME",
 )
+
+// The core's "SON TODO" does not say it is the sound, and reads as if single
+// sounds could be picked.
+private val SOUND = listOf("SONIDO", "SOUND", "SON", "TON", "AUDIO", "SOM", "소리", "SOUND")
+
+// In SoundMode's order: nothing, vibration only, everything.
+private val SOUND_VALUES = listOf(
+    listOf("APAGADO", "SOLO VIBRACIÓN", "ACTIVADO"),
+    listOf("OFF", "VIBRATE ONLY", "ON"),
+    listOf("COUPÉ", "VIBREUR SEUL", "ACTIVÉ"),
+    listOf("AUS", "NUR VIBRATION", "AN"),
+    listOf("SPENTO", "SOLO VIBRAZIONE", "ATTIVO"),
+    listOf("DESLIGADO", "SÓ VIBRAÇÃO", "LIGADO"),
+    listOf("꺼짐", "진동만", "켜짐"),
+)
+
+fun soundTitle(language: Int) = SOUND.getOrElse(language) { SOUND[1] }
+
+fun soundValue(mode: SoundMode, language: Int) =
+    SOUND_VALUES.getOrElse(language) { SOUND_VALUES[1] }[mode.ordinal]
 
 private val HELP = listOf(
     "AYUDA", "HELP", "AIDE", "HILFE", "AIUTO", "AJUDA", "도움말", "HELP",
