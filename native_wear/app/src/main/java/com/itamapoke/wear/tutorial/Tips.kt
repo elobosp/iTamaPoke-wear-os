@@ -56,12 +56,21 @@ private val PT = listOf(
     page("O ARO", "Gire para", "mover.", "O botão", "confirma."),
     page("VOLTAR", "Aperte o botão", "duas vezes", "seguidas para", "voltar."),
     page("DESLIZE", "Cima: ficha", "Baixo: ajustes", "Ao lado:", "Pokédex"),
-    page("TOQUE", "Nome: menu", "Bicho: carinho", "3 s nele:", "libertar"),
+    page("TOQUE", "Nome: menu", "Bicho: carinho", "3 s nele:", "soltar"),
     page("BOTÕES", "Comer · Jogar", "Luz · Limpar", "Escolha e", "aperte."),
     page("A FICHA", "Batalha e", "treino,", "expedições", "e caixa."),
 )
 
-// In tp_set_language's order; Korean reads the English.
-private val BY_LANGUAGE = listOf(ES, EN, FR, DE, IT, PT)
+private val KO = listOf(
+    page("베젤", "돌리면", "선택이 움직여요", "버튼을 누르면", "확인"),
+    page("뒤로 가기", "버튼을 빠르게", "두 번 누르면", "뒤로 가요"),
+    page("밀기", "위: 카드", "아래: 설정", "옆: 도감"),
+    page("터치", "이름: 메뉴", "펫: 쓰다듬기", "3초 누르기:", "놓아주기"),
+    page("버튼", "먹이 · 놀이", "불 · 청소", "고르고", "버튼을 누르세요"),
+    page("카드", "배틀과 훈련,", "원정,", "그리고 박스"),
+)
+
+// In tp_set_language's order; Korean dex names read the English.
+private val BY_LANGUAGE = listOf(ES, EN, FR, DE, IT, PT, KO)
 
 fun tips(language: Int): List<Tip> = BY_LANGUAGE.getOrElse(language) { EN }

@@ -64,6 +64,14 @@ untouched, so bars left alone stop at 15 and never reach zero by themselves
 repeated visits that fed the creature nothing. A fortnight away and a single
 visit still finds it hungry at 15 with the counter at zero.
 
+## Local modification: accents in the Latin-script strings
+
+`i18n.cpp`'s es, fr, de, it and pt rows carry their accents, `ñ`, `¿` and `¡`:
+these builds draw with the system font, which has them. The pt row also drops
+its few European forms for Brazilian ones. Format specifiers are untouched;
+the glue formats into buffers of at least 64 bytes, and `hosttest` checks that
+every string fits.
+
 ## Local modification: the dex runs to 386, not 151
 
 These files are otherwise vendored verbatim, with four deliberate exceptions

@@ -130,7 +130,7 @@ const char *tp_daily_reward_line() {
   Pet &pet = tp_battle_pet();
   int done = 0;
   for (int i = 0; i < DAILY_GOAL_COUNT; i++) if (pet.dailyGoalComplete((uint8_t)i)) done++;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), "%s %d/%d", T(S_REWARD), done, DAILY_GOAL_COUNT);
   out = buf;
   return out.c_str();
@@ -142,7 +142,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_box_title() { return T(S_BOX); }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_caught_count_line() {
   static std::string out;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_CAUGHT_COUNT_FMT), tp_battle_pet().caughtCount());
   out = buf;
   return out.c_str();
@@ -150,7 +150,7 @@ const char *tp_caught_count_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_known_count_line() {
   static std::string out;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_KNOWN_FMT), tp_battle_pet().knownDexCount());
   out = buf;
   return out.c_str();
@@ -158,7 +158,7 @@ const char *tp_known_count_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_dex_goal_line() {
   static std::string out;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_DEX_GOAL_FMT), tp_battle_pet().nextDexGoal());
   out = buf;
   return out.c_str();
@@ -174,7 +174,7 @@ EMSCRIPTEN_KEEPALIVE void tp_box_invalidate() { gBoxCacheN = -1; }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_page_line(int page, int count) {
   static std::string out;
-  char buf[16];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_PAGE_FMT), page, count);
   out = buf;
   return out.c_str();
@@ -200,7 +200,7 @@ EMSCRIPTEN_KEEPALIVE int tp_expedition_active() { return tp_battle_pet().expedit
 EMSCRIPTEN_KEEPALIVE
 const char *tp_expedition_found_line() {
   static std::string out;
-  char buf[40];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_FOUND_ITEM_FMT), T(expItemStrId(tp_battle_pet().expeditionRewardItem)));
   out = buf;
   return out.c_str();
@@ -212,7 +212,7 @@ const char *tp_expedition_back_in_line() {
   Pet &pet = tp_battle_pet();
   uint32_t now = nowEpoch();
   uint32_t left = (pet.expeditionEndEpoch > now ? pet.expeditionEndEpoch - now + 59UL : 0) / 60UL;
-  char buf[32];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_EXP_IN_FMT), (unsigned)left);
   out = buf;
   return out.c_str();
@@ -222,7 +222,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_expedition_inventory_full_text() { return T(
 EMSCRIPTEN_KEEPALIVE
 const char *tp_expedition_need_energy_text() {
   static std::string out;
-  char buf[32];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_NEED_ENE_FMT), 12);
   out = buf;
   return out.c_str();
@@ -237,7 +237,7 @@ EMSCRIPTEN_KEEPALIVE
 const char *tp_expedition_cost_label(int i) {
   static std::string out;
   if (i < 0 || i > 2) return "";
-  char buf[16];
+  char buf[64];
   snprintf(buf, sizeof(buf), "-%u ENE", Pet::expeditionEnergyCost(kExpMinutes[i]));
   out = buf;
   return out.c_str();
@@ -308,7 +308,7 @@ const char *tp_expedition_hud_label() {
   static std::string out;
   Pet &pet = tp_battle_pet();
   int state = tp_expedition_hud_state();
-  char buf[24];
+  char buf[64];
   if (state == 1) {
     uint32_t now = nowEpoch();
     uint32_t left = (pet.expeditionEndEpoch > now ? pet.expeditionEndEpoch - now + 59UL : 0) / 60UL;
@@ -364,16 +364,16 @@ void tp_sack_tap(uint32_t nowMs) {
   gSackHits++;
 }
 EMSCRIPTEN_KEEPALIVE const char *tp_hits_line() {
-  static std::string out; char buf[24]; snprintf(buf, sizeof(buf), T(S_HITS_FMT), gSackHits);
+  static std::string out; char buf[64]; snprintf(buf, sizeof(buf), T(S_HITS_FMT), gSackHits);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE const char *tp_strength_gain_line() {
-  static std::string out; char buf[24]; snprintf(buf, sizeof(buf), T(S_STR_GAIN_FMT), gSackGain);
+  static std::string out; char buf[64]; snprintf(buf, sizeof(buf), T(S_STR_GAIN_FMT), gSackGain);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE const char *tp_new_record_text() { return T(S_NEW_RECORD); }
 EMSCRIPTEN_KEEPALIVE const char *tp_record_line(int record) {
-  static std::string out; char buf[24]; snprintf(buf, sizeof(buf), T(S_RECORD_FMT), record);
+  static std::string out; char buf[64]; snprintf(buf, sizeof(buf), T(S_RECORD_FMT), record);
   out = buf; return out.c_str();
 }
 

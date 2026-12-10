@@ -233,7 +233,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_lang_label() { return T(S_LANG_LABEL); }
 // Pokédex grid header: "R:x C:y" (TPPet.mm's raisedCaughtLine).
 EMSCRIPTEN_KEEPALIVE
 const char *tp_raised_caught_line() {
-  static std::string out; char buf[32];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_RAISED_CAUGHT_FMT), (unsigned)gPet.registeredCount(), (unsigned)gPet.caughtCount());
   out = buf; return out.c_str();
 }
@@ -253,25 +253,25 @@ EMSCRIPTEN_KEEPALIVE const char *tp_effective_text() { return T(S_EFFECTIVE); }
 EMSCRIPTEN_KEEPALIVE const char *tp_not_effective_text() { return T(S_NOT_EFFECTIVE); }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_score_line(int score) {
-  static std::string out; char buf[32];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_SCORE_FMT), (unsigned)score);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_round_line(int round) {
-  static std::string out; char buf[32];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_ROUND_FMT), (unsigned)round);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_memo_turn_line(int done, int total) {
-  static std::string out; char buf[40];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_MEMO_TURN_FMT), (unsigned)done, (unsigned)total);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_rec_line(int record) {
-  static std::string out; char buf[32];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_REC_FMT), (unsigned)record);
   out = buf; return out.c_str();
 }
@@ -279,25 +279,25 @@ const char *tp_rec_line(int record) {
 // hygGainLine/atkGainLine).
 EMSCRIPTEN_KEEPALIVE
 const char *tp_def_gain_line(int gain) {
-  static std::string out; char buf[24];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_DEF_GAIN_FMT), (unsigned)gain);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_hyg_gain_line(int gain) {
-  static std::string out; char buf[24];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_HYG_GAIN_FMT), (unsigned)gain);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_atk_gain_line(int gain) {
-  static std::string out; char buf[24];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_ATK_GAIN_FMT), (unsigned)gain);
   out = buf; return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_pokedex_line() {
-  static std::string out; char buf[32];
+  static std::string out; char buf[64];
   snprintf(buf, sizeof(buf), T(S_POKEDEX_FMT), (unsigned)gPet.registeredCount());
   out = buf; return out.c_str();
 }
@@ -346,7 +346,7 @@ const char *tp_header_name() {
   static std::string out;
   if (gPet.isEgg()) { out = T(S_EGG_HDR); return out.c_str(); }
   const char *base = gPet.nick[0] ? gPet.nick : dexName(gPet.speciesId);
-  char buf[40];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_NAME_FMT), gPet.shiny ? "*" : "", base, gPet.level());
   out = buf;
   return out.c_str();
@@ -384,7 +384,7 @@ const char *tp_new_medal_name() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_milestone_line() {
   static std::string out;
-  char buf[32];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_STREAK_DAYS_FMT), gPet.streak);
   out = buf;
   return out.c_str();
@@ -394,7 +394,7 @@ const char *tp_milestone_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_release_question() {
   static std::string out;
-  char buf[48];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_RELEASE_FMT), dexName(gPet.speciesId));
   out = buf;
   return out.c_str();
@@ -720,7 +720,7 @@ const char *tp_species_name() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_streak_line() {
   static std::string out;
-  char buf[40];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_STREAK_FMT), gPet.streak, gPet.bestStreak);
   out = buf;
   return out.c_str();
@@ -849,7 +849,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_personality_hint() { return T(personalityHin
 EMSCRIPTEN_KEEPALIVE
 const char *tp_personality_age_line() {
   static std::string out;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_AGE_DAYS_FMT), (unsigned long)(gPet.ageMinutes / 1440));
   out = buf;
   return out.c_str();
@@ -866,7 +866,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_battle_title() { return T(S_BATTLE); }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_record_line() {
   static std::string out;
-  char buf[24];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_WL_FMT), gPet.battleWins, gPet.battleLosses);
   out = buf;
   return out.c_str();
@@ -874,7 +874,7 @@ const char *tp_battle_record_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_streak_line() {
   static std::string out;
-  char buf[18];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_BSTREAK_FMT), gPet.battleStreak);
   out = buf;
   return out.c_str();
@@ -882,7 +882,7 @@ const char *tp_battle_streak_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_best_line() {
   static std::string out;
-  char buf[16];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_BBEST_FMT), gPet.bestBattleStreak);
   out = buf;
   return out.c_str();
@@ -914,7 +914,7 @@ const char *tp_medals_line() {
   static std::string out;
   int got = 0;
   for (int i = 0; i < MED_COUNT; i++) if (gPet.hasMedal(1 << i)) got++;
-  char buf[32];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_MEDALS_FMT), got, MED_COUNT);
   out = buf;
   return out.c_str();
@@ -924,7 +924,7 @@ EMSCRIPTEN_KEEPALIVE const char *tp_progress_title() { return T(S_PROGRESS); }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_level_line() {
   static std::string out;
-  char buf[16];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_LVL_FMT), gPet.level());
   out = buf;
   return out.c_str();
@@ -935,7 +935,7 @@ EMSCRIPTEN_KEEPALIVE
 const char *tp_next_level_line() {
   static std::string out;
   uint8_t into = gPet.ageMinutes % MINUTES_PER_LEVEL;
-  char buf[40];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_NEXT_LVL_FMT), MINUTES_PER_LEVEL - into, gPet.level() + 1);
   out = buf;
   return out.c_str();
@@ -956,7 +956,7 @@ const char *tp_evolution_status() {
   int needed = d.evolveLevel + gPet.careMistakes;
   if (gPet.level() >= needed) return T(gPet.lowestStat() >= 40 ? S_EVO_READY : S_EVO_BLOCKED);
   static std::string out;
-  char buf[40];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_EVO_IN_FMT), needed - gPet.level());
   out = buf;
   return out.c_str();
@@ -977,7 +977,7 @@ EMSCRIPTEN_KEEPALIVE int tp_can_evolve_now() { return gPet.canEvolveNow() ? 1 : 
 EMSCRIPTEN_KEEPALIVE
 const char *tp_mistakes_line() {
   static std::string out;
-  char buf[32];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_MISTAKES_FMT), gPet.careMistakes);
   out = buf;
   return out.c_str();

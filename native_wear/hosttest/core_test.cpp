@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "audio.h"
+#include "i18n.h"
 
 extern "C" {
 void tp_seed_random(uint32_t seed);
@@ -355,6 +356,31 @@ static void need_matches_the_offline_rules(int64_t start) {
   CHECK(tp_sleeping() == 1 && tp_minutes_until_need(25) == -1);
 }
 
+// The glue formats into 64-byte buffers: every string must fit with what goes
+// into it, or an accented letter is cut in half.
+static void texts_fit_their_buffers() {
+  for (int lang = 0; lang < LANG_COUNT; ++lang) {
+    setLang((Lang)lang);
+    for (int id = 0; id < STR_COUNT; ++id) {
+      const char *s = T((StrId)id);
+      const size_t room = std::strstr(s, "%s") ? 24 : 8;
+      if (std::strlen(s) + room >= 64) {
+        std::printf("  too long [%d][%d] %s\n", lang, id, s);
+        g_failures++;
+      }
+    }
+  }
+  setLang((Lang)0);
+  CHECK(std::strstr(T(S_PROGRESS), "PROGRESO") != nullptr);
+}
+
+// The Spanish row is the one the player reads.
+static void spanish_is_written_properly() {
+  setLang((Lang)0);
+  CHECK(std::strcmp(T(S_EVO_LABEL), "EVOLUCI\xC3\x93N") == 0);
+  CHECK(std::strstr(T(S_NEEDS_BATH), "ba\xC3\xB1o") != nullptr);
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     std::printf("usage: core_test write|read|away|back <save file>\n");
@@ -367,6 +393,10 @@ int main(int argc, char **argv) {
     need_matches_the_offline_rules(1765000000 + 5 * 3600);   // 10:00 UTC
   else if (std::strcmp(argv[1], "need-night") == 0)
     need_matches_the_offline_rules(1765000000 + 18 * 3600);  // 23:00 UTC
+  else if (std::strcmp(argv[1], "texts") == 0) {
+    texts_fit_their_buffers();
+    spanish_is_written_properly();
+  }
   else if (std::strcmp(argv[1], "late") == 0) a_late_goodbye_is_not_already_over();
   else if (std::strcmp(argv[1], "live") == 0) open_time_counts_once();
   else if (std::strcmp(argv[1], "frozen") == 0) an_answer_survives_the_resume_after_it();
