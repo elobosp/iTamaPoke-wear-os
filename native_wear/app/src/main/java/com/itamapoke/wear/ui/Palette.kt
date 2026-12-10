@@ -12,6 +12,8 @@ enum class Tone(val fill: Int, val text: Int) {
     Ok(rgb565ToArgb(0x5DCD), rgb565ToArgb(0x2946)),
     Neutral(rgb565ToArgb(0xDE97), rgb565ToArgb(0x2946)),
     Gloom(0xFF3A445A.toInt(), 0xFFC8D2E0.toInt()),
+    Blue(0xFF2B6395.toInt(), 0xFFFFFFFF.toInt()),
+    Pink(0xFFF3B7D9.toInt(), rgb565ToArgb(0x2946)),
 }
 
 object Palette {

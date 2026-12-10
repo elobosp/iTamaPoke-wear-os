@@ -115,7 +115,7 @@ private fun PetRenderer.drawEnding(c: Canvas, nowMs: Long, hour: Int) {
 
     // Only a runaway's blink frames are a silhouette.
     val sprite = petSprite()
-    if (hidden) drawSilhouette(c, sprite, x) else drawWalker(c, sprite, x, act, nowMs)
+    if (hidden) drawSilhouette(c, sprite, x) else drawGrounded(c, sprite, x, GROUND, act, nowMs)
     if (!panic && Core.tp_show_heart() != 0) drawIcon(c, Icons.heart, x + 50, GROUND - 190, 2f)
     if (panic && t < 0.55f) {
         val y = GROUND - 150 + (nowMs / 6) % 40
@@ -127,13 +127,22 @@ private fun PetRenderer.drawEnding(c: Canvas, nowMs: Long, hour: Int) {
     write(c, TextSlot.Status, Core.tp_ceremony_message(), panic, plate = true)
 }
 
-private fun PetRenderer.drawWalker(c: Canvas, sprite: Tpk2Sprite?, x: Float, wanted: Int, nowMs: Long) {
+/** The creature in [wanted] pose with its feet on [ground] at [x]. */
+internal fun PetRenderer.drawGrounded(
+    c: Canvas,
+    sprite: Tpk2Sprite?,
+    x: Float,
+    ground: Float,
+    wanted: Int,
+    nowMs: Long,
+    maxScale: Int = 5,
+) {
     val act = if (sprite?.has(wanted) == true) wanted else Act.idle
     val a = sprite?.actions?.get(act) ?: return
     val bitmap = bitmapOf(sprite, act, Tpk2.frameIndexAt(a, nowMs, true)) ?: return
-    val scale = Tpk2.scaleFor(sprite, a).toFloat()
+    val scale = minOf(Tpk2.scaleFor(sprite, a), maxScale).toFloat()
     val left = x - a.w * scale / 2
-    val top = GROUND - (if (a.base > 0) a.base else a.h) * scale
+    val top = ground - (if (a.base > 0) a.base else a.h) * scale
     box.set(left, top, left + a.w * scale, top + a.h * scale)
     c.drawBitmap(bitmap, null, box, pixels)
 }

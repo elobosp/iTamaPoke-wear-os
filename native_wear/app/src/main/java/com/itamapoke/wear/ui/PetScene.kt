@@ -6,6 +6,8 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +27,13 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalView
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.game.Game
+import com.itamapoke.wear.games.Arcade
+import com.itamapoke.wear.games.GameKind
+import com.itamapoke.wear.games.Outcome
 import java.util.Calendar
 import kotlin.random.Random
 import kotlinx.coroutines.withTimeoutOrNull
@@ -56,6 +62,15 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     var releaseUntil by remember { mutableLongStateOf(0L) }
     var cta by remember { mutableStateOf<Cta?>(null) }
+    val arcade = remember {
+        Arcade(
+            random = Random.Default,
+            effectPct = Core::tp_type_effect_pct,
+            report = { kind, score -> reportGame(kind, score).also { game.saveNow(SystemClock.elapsedRealtime()) } },
+            stepPx = focus.stepPx,
+        )
+    }
+    val view = LocalView.current
 
     /** An animation owns the screen and nothing can be pressed. */
     fun busy() = Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0
@@ -118,6 +133,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 releaseUntil = SystemClock.elapsedRealtime() + RELEASE_MS
                 dialog = command.dialog
             }
+            Command.OpenGames -> arcade.openMenu()
+            Command.PressGame -> arcade.press(SystemClock.elapsedRealtime())?.let(sfx)
             Command.Accept -> decide(true)
             Command.Decline -> decide(false)
             Command.Runaway -> {
@@ -146,7 +163,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
         while (true) {
             withFrameMillis { }
             val now = SystemClock.elapsedRealtime()
-            if (now - frameMs >= FRAME_MS) {
+            // The games move every refresh; the pet is calmer.
+            if (now - frameMs >= if (arcade.game != null) 0L else FRAME_MS) {
                 // The pet's clock stops while the player decides its fate.
                 game.frame(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
                 if (dialog == Dialog.Release && now > releaseUntil) dialog = null
@@ -154,6 +172,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     menuUntil = 0
                     dialog = null
                 }
+                arcade.tick(now, now - frameMs)?.let(sfx)
+                // Watching a sequence or a clock must not dim the screen.
+                view.keepScreenOn = arcade.awake(now)
                 cta = currentCta()
                 focus.resize(Action.values().size + if (cta != null) 1 else 0)
                 if (Core.tp_awaiting_starter() == 0 && Core.tp_is_egg() == 0) {
@@ -165,7 +186,9 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     }
                 }
                 frameMs = now
-                clicks.due(now)?.let { run(it) }
+                clicks.due(now)?.let {
+                    if (arcade.open && it == Command.CloseMenu) arcade.back() else run(it)
+                }
             }
         }
     }
@@ -178,6 +201,21 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
     BackHandler {
         val starting = Core.tp_awaiting_starter() != 0
         if (!starting && busy()) return@BackHandler
+        if (arcade.open) {
+            // In a menu or a touch game the button has nothing to do but go
+            // back on a double press; in the others it is the game's button.
+            val now = SystemClock.elapsedRealtime()
+            if (!arcade.nested) {
+                arcade.press(now)?.let(sfx)
+                clicks.cancel()
+                return@BackHandler
+            }
+            // On the result card one press closes it; two go back to the menu.
+            val confirm =
+                if (arcade.game?.over == false) Command.None else Command.PressGame
+            clicks.press(now, true, confirm)?.let { arcade.back() }
+            return@BackHandler
+        }
         val confirm = when {
             starting -> starters.selected?.let { Command.ChooseStarter(it) } ?: Command.None
             dialog != null -> Taps.confirmDialog(dialogFocus.index)
@@ -219,6 +257,7 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                 clicks.cancel()
                 when {
                     Core.tp_awaiting_starter() != 0 -> starters.rotate(delta)
+                    arcade.open -> arcade.rotate(delta)
                     dialog != null -> dialogFocus.onRotary(delta)
                     frameMs < menuUntil -> {
                         foodFocus.onRotary(delta)
@@ -241,7 +280,8 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                     onPress = { at ->
                         held = false
                         val p = units(at)
-                        if (Core.tp_awaiting_starter() == 0 && tapCommand(p.x, p.y) == Command.Caress &&
+                        if (Core.tp_awaiting_starter() == 0 && !arcade.open &&
+                            tapCommand(p.x, p.y) == Command.Caress &&
                             withTimeoutOrNull(HOLD_MS) { tryAwaitRelease() } == null
                         ) {
                             held = true
@@ -252,7 +292,11 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                         if (!held) {
                             clicks.cancel()
                             val p = units(at)
-                            run(tapCommand(p.x, p.y))
+                            if (arcade.open) {
+                                arcade.tap(p.x, p.y, SystemClock.elapsedRealtime())?.let(sfx)
+                            } else {
+                                run(tapCommand(p.x, p.y))
+                            }
                         }
                     },
                 )
@@ -271,13 +315,28 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
                         }
                     },
                 ) { _, amount -> dragged += amount }
+            }
+            // A running game answers the finger landing, not leaving. Last in
+            // the chain, so it sees the touch first and keeps it.
+            .pointerInput(game) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    if (arcade.game?.over != false) return@awaitEachGesture
+                    down.consume()
+                    clicks.cancel()
+                    val unit = minOf(size.width, size.height) / TP.screen
+                    arcade.tap(
+                        down.position.x / unit, down.position.y / unit,
+                        SystemClock.elapsedRealtime(),
+                    )?.let(sfx)
+                }
             },
     ) {
         // Reading frameMs here is what makes each tick repaint.
         val now = frameMs
         val ui = SceneUi(
             focus.index, now < menuUntil, foodFocus.index, starters.page, starters.selected,
-            behaviour.pose, bath, cta, dialog, dialogFocus.index,
+            behaviour.pose, bath, cta, dialog, dialogFocus.index, arcade.takeIf { it.open },
         )
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         drawIntoCanvas {
@@ -289,4 +348,13 @@ fun PetScene(game: Game, mons: MonsDir, focus: FocusRing, sfx: (Int) -> Unit) {
             canvas.restoreToCount(saved)
         }
     }
+}
+
+/** Hands a finished game to the core, which turns it into joy or training. */
+private fun reportGame(kind: GameKind, score: Int): Outcome = when (kind) {
+    GameKind.Ball -> Outcome(Core.tp_play_result(score) != 0)
+    GameKind.Catch -> Outcome(Core.tp_catch_result(score) != 0)
+    GameKind.Memo -> (Core.tp_memo_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
+    GameKind.Clean -> (Core.tp_clean_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
+    GameKind.Type -> (Core.tp_type_result(score) != 0).let { Outcome(it, Core.tp_last_gain()) }
 }

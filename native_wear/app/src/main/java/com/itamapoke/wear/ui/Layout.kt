@@ -95,6 +95,23 @@ enum class TextSlot(
     Streak(226f, 28f, 40f, TextRole.Hint, 3),
     BannerTitle(93f, 180f, 280f, TextRole.Status, 18),
     BannerDetail(93f, 218f, 280f, TextRole.Value, 18),
+    MenuTitle(133f, 106f, 200f, TextRole.Title, 8),
+    TileBall(98f, 178f, 126f, TextRole.ButtonLabel, 8),
+    TileCatch(242f, 178f, 126f, TextRole.ButtonLabel, 8),
+    TileMemo(98f, 262f, 126f, TextRole.ButtonLabel, 8),
+    TileClean(242f, 262f, 126f, TextRole.ButtonLabel, 8),
+    TileType(98f, 336f, 270f, TextRole.ButtonLabel, 12),
+    GameTitle(133f, 52f, 200f, TextRole.Title, 12),
+    GameRecord(113f, 88f, 240f, TextRole.Value, 16),
+    MemoPhase(103f, 241f, 260f, TextRole.Value, 16),
+    TypeEnemy(123f, 152f, 220f, TextRole.Title, 7),
+    Row0(103f, 232f, 260f, TextRole.ButtonLabel, 7),
+    Row1(103f, 292f, 260f, TextRole.ButtonLabel, 7),
+    Row2(103f, 352f, 260f, TextRole.ButtonLabel, 7),
+    ResultScore(83f, 170f, 300f, TextRole.Title, 14),
+    ResultGain(83f, 222f, 300f, TextRole.Status, 14),
+    ResultRecord(83f, 272f, 300f, TextRole.Value, 20),
+    ResultJoy(83f, 314f, 300f, TextRole.Value, 20),
 }
 
 object Layout {

@@ -14,6 +14,10 @@ sealed interface Command {
     object Clean : Command
     object Caress : Command
     data class Ask(val dialog: Dialog) : Command
+    object OpenGames : Command
+
+    /** The button on the play menu. */
+    object PressGame : Command
     object Accept : Command
     object Decline : Command
     object Runaway : Command
@@ -83,7 +87,7 @@ object Taps {
 
     private fun of(action: Action) = when (action) {
         Action.Feed -> Command.OpenFeed
-        Action.Play -> Command.None  // the minigames are milestone 3
+        Action.Play -> Command.OpenGames
         Action.Light -> Command.ToggleLight
         Action.Clean -> Command.Clean
     }

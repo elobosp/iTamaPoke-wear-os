@@ -1,0 +1,111 @@
+package com.itamapoke.wear.games
+
+import com.itamapoke.wear.ui.FocusRing
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ArcadeTest {
+    private val reported = mutableListOf<Pair<GameKind, Int>>()
+    private val arcade = Arcade(
+        random = Random(1),
+        effectPct = { _, _ -> 50 },
+        report = { kind, score -> reported += kind to score; Outcome(false) },
+        stepPx = 40f,
+    )
+
+    private fun open(clicks: Int = 0) = arcade.apply {
+        openMenu()
+        repeat(clicks) { rotate(40f) }
+    }
+
+    @Test fun the_button_starts_the_game_the_bezel_points_at() {
+        open(clicks = 2).press(0)
+        assertTrue(arcade.game is MemoGame)
+    }
+
+    @Test fun tapping_a_tile_starts_it_and_tapping_outside_leaves() {
+        open().tap(300f, 170f, 0)
+        assertTrue(arcade.game is CatchGame)
+        arcade.back()
+        arcade.tap(233f, 40f, 0)
+        assertFalse(arcade.open)
+    }
+
+    @Test fun back_goes_from_a_game_to_the_menu_and_then_out() {
+        open().press(0)
+        arcade.back()
+        assertTrue(arcade.open)
+        assertNull(arcade.game)
+        arcade.back()
+        assertFalse(arcade.open)
+    }
+
+    @Test fun a_press_waits_for_a_double_one_where_it_has_nothing_else_to_do() {
+        assertTrue(open().nested)           // menu
+        arcade.press(0)
+        assertTrue(arcade.nested)           // ball: touch game
+        arcade.back()
+        open(clicks = 2).press(0)
+        assertFalse(arcade.nested)          // memo: the button is the pad
+    }
+
+    @Test fun abandoning_a_game_records_nothing() {
+        open().press(0)
+        arcade.back()
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test fun in_the_quiz_the_button_answers_the_focused_row() {
+        open(clicks = 4).press(0)
+        val quiz = arcade.game as TypeGame
+        repeat(quiz.correct) { arcade.rotate(40f) }
+        assertEquals(Sfx.effective, arcade.press(100))
+        assertEquals(1, quiz.score)
+    }
+
+    @Test fun in_memo_the_bezel_walks_the_pads_clockwise() {
+        open(clicks = 2).press(0)
+        assertEquals(0, arcade.focusedPad)
+        arcade.rotate(40f)
+        assertEquals(1, arcade.focusedPad)
+        arcade.rotate(40f)
+        assertEquals(3, arcade.focusedPad)
+        arcade.rotate(40f)
+        assertEquals(2, arcade.focusedPad)
+    }
+
+    @Test fun a_finished_game_returns_to_the_pet_on_its_own_or_by_the_button() {
+        open(clicks = 1).press(0)
+        arcade.tick(CATCH_MS, 50)
+        assertEquals(listOf(GameKind.Catch to 0), reported)
+        // A double press on the result card must not spill onto the pet.
+        assertTrue(arcade.nested)
+        arcade.press(CATCH_MS + 100)
+        assertFalse(arcade.open)
+        open(clicks = 1).press(0)
+        arcade.tick(CATCH_MS, 50)
+        arcade.tick(CATCH_MS + 4_000, 50)
+        assertFalse(arcade.open)
+    }
+
+    @Test fun a_late_press_never_starts_a_game_from_a_closed_menu() {
+        arcade.press(0)
+        assertNull(arcade.game)
+        assertFalse(arcade.open)
+    }
+
+    @Test fun an_abandoned_game_lets_the_screen_dim() {
+        open(clicks = 2).press(1_000)     // memo waits for ever
+        assertTrue(arcade.awake(2_000))
+        assertFalse(arcade.awake(31_001))
+        arcade.rotate(40f)
+        arcade.tick(40_000, 50)
+        assertTrue(arcade.awake(40_050))
+    }
+
+    @Test fun in_the_menu_the_screen_may_dim() = assertFalse(open().awake(0))
+}

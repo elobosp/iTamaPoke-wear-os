@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import com.itamapoke.wear.assets.MonsDir
 import com.itamapoke.wear.assets.Tpk2
 import com.itamapoke.wear.assets.Tpk2Sprite
+import com.itamapoke.wear.games.Arcade
 import com.itamapoke.wear.core.Core
 
 /** Screen state the core knows nothing about. */
@@ -26,6 +27,7 @@ data class SceneUi(
     val cta: Cta?,
     val dialog: Dialog?,
     val dialogFocus: Int,
+    val arcade: Arcade?,
 )
 
 private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
@@ -53,6 +55,7 @@ class PetRenderer(private val mons: MonsDir) {
     fun draw(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
         when {
             Core.tp_awaiting_starter() != 0 -> drawStarters(c, ui.starterPage, ui.starterSelected)
+            ui.arcade != null -> drawArcade(c, nowMs, hour, ui.arcade)
             Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0 -> drawCeremony(c, nowMs, hour)
             else -> drawIdle(c, nowMs, hour, ui)
         }
@@ -432,7 +435,7 @@ class PetRenderer(private val mons: MonsDir) {
         c.drawRoundRect(box, r, r, fill)
     }
 
-    private fun outline(
+    internal fun outline(
         c: Canvas, x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, width: Float,
     ) {
         stroke.color = color

@@ -13,8 +13,8 @@ class TapsTest {
         assertEquals(Command.Clean, idle(326f, 390f))
     }
 
-    @Test fun play_does_nothing_until_the_games_exist() =
-        assertEquals(Command.None, idle(202f, 404f))
+    @Test fun play_opens_the_games() =
+        assertEquals(Command.OpenGames, idle(202f, 404f))
 
     @Test fun asleep_only_the_light_answers() {
         assertEquals(Command.None, idle(140f, 390f, sleeping = true))
@@ -47,7 +47,7 @@ class TapsTest {
 
     @Test fun the_button_does_what_the_focused_button_does() {
         assertEquals(Command.OpenFeed, confirm(Action.Feed))
-        assertEquals(Command.None, confirm(Action.Play))
+        assertEquals(Command.OpenGames, confirm(Action.Play))
         assertEquals(Command.ToggleLight, confirm(Action.Light))
         assertEquals(Command.Clean, confirm(Action.Clean))
     }
