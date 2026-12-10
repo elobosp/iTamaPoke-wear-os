@@ -26,6 +26,10 @@ private const val AUTOSAVE_MS = 15_000L
  *  offline rules ignore anything under two. */
 private const val ABSENCE_MS = 120_000L
 
+/** A dimmed screen waits this long before moving the pet on: two minutes and
+ *  a margin, since the core counts whole seconds. */
+private const val DOZE_MS = 125_000L
+
 class Game(
     private val store: SaveStore,
     private val core: PetCore,
@@ -69,6 +73,13 @@ class Game(
             lastSaveMs = nowMs
             saveNow(nowMs)
         }
+    }
+
+    /** A refresh of the dimmed screen. Nobody is playing, so the time is not
+     *  run minute by minute: it adds up and goes in as time away, with the
+     *  rules of a closed app. */
+    fun doze(nowMs: Long, frozen: Boolean = false) {
+        if (nowMs - lastSeenMs >= DOZE_MS) frame(nowMs, frozen)
     }
 
     /** Runs what the player decided in a dialog, on a clock set to now so its

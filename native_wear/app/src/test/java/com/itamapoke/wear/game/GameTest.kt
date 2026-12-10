@@ -181,4 +181,27 @@ class GameTest {
         g.frame(200_100)
         assertEquals("resume:200100", core.calls.first())
     }
+
+    @Test fun a_dimmed_pet_lives_by_the_closed_app_rules() {
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.doze(60_000)
+        g.doze(124_999)  // the core drops anything short of two minutes
+        assertEquals(emptyList<String>(), core.calls)
+        g.doze(125_000)
+        assertEquals(listOf("resume:125000", "tick:125000", "export"), core.calls)
+        core.calls.clear()
+        g.doze(180_000)  // counting starts again
+        assertEquals(emptyList<String>(), core.calls)
+    }
+
+    @Test fun a_dimmed_dialog_still_holds_time() {
+        val g = game()
+        g.start(0)
+        g.frame(100, frozen = true)  // the dialog is up before the screen dims
+        core.calls.clear()
+        g.doze(200_000, frozen = true)
+        assertEquals(emptyList<String>(), core.calls)
+    }
 }

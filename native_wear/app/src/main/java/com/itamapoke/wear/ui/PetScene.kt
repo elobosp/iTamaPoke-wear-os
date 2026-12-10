@@ -339,17 +339,22 @@ fun PetScene(
         }
     }
 
-    // Dimmed: nothing animates and nothing can be answered. The pet's time
-    // moves, and is saved, each time the system asks for a new picture.
-    LaunchedEffect(ambient.on, ambient.tick) {
+    // Dimmed: nothing animates and nothing can be answered. The pet is saved
+    // on the way in and moves on as time away; see Game.doze.
+    LaunchedEffect(ambient.on) {
         if (!ambient.on) return@LaunchedEffect
         val now = SystemClock.elapsedRealtime()
         clicks.cancel()
         arcade.doze(now)
         view.keepScreenOn = false
         if (bath.flush()) Core.tp_clean()
-        game.frame(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
         game.saveNow(now)
+    }
+
+    LaunchedEffect(ambient.on, ambient.tick) {
+        if (!ambient.on) return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        game.doze(now, frozen = dialog == Dialog.Evolve || dialog == Dialog.Farewell)
         frameMs = now
     }
 
