@@ -47,3 +47,10 @@ docs/superpowers/
 .superpowers/
 .playwright-cli/
 graphify-out/
+
+# native_wear: Gradle/CMake output and the local SDK path.
+native_wear/.gradle/
+native_wear/build/
+native_wear/app/build/
+native_wear/app/.cxx/
+native_wear/local.properties

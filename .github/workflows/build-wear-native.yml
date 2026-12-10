@@ -1,0 +1,59 @@
+# Builds the native Wear OS app (native_wear/). The APK carries code and the
+# generic egg icon only -- creature assets are pushed to the watch by hand.
+name: Build (Wear native)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [wearos]
+    paths:
+      - "native_wear/**"
+      - "browser_ver/core/**"
+      - "upstream-expanded/**"
+      - "Sources/Core/hangul.*"
+      - ".github/workflows/build-wear-native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generator tests
+        run: python3 -m unittest discover -s native_wear/tools -p "test_*.py"
+
+      - name: Core tests on the host
+        run: bash native_wear/hosttest/run.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Unit tests and APK
+        working-directory: native_wear
+        # Maven Central rate-limits shared runner IPs (HTTP 429) now and then.
+        run: |
+          for attempt in 1 2 3; do
+            gradle testDebugUnitTest assembleDebug --no-daemon --warning-mode=none && exit 0
+            echo "gradle failed (attempt $attempt/3), retrying in 60s" >&2
+            sleep 60
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wear-apk
+          path: native_wear/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
