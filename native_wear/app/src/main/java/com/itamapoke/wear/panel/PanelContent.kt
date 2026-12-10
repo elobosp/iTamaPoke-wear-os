@@ -4,6 +4,7 @@ package com.itamapoke.wear.panel
 
 import com.itamapoke.wear.audio.SoundMode
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.ui.LANGUAGE_CODES
 import com.itamapoke.wear.ui.Tone
 
 /** One line of a list screen. With [act] it is a button. */
@@ -61,7 +62,7 @@ private fun menu(ui: PanelActions) = PanelContent(
     listOf(
         Row(cardLabel(Core.tp_language()), tone = Tone.Blue) { ui.push(Screen.Card) },
         Row("POKEDEX", tone = Tone.Danger) { ui.openDex() },
-        Row(Core.tp_settings_title(), tone = Tone.Neutral) { ui.push(Screen.Settings) },
+        Row(settingsLabel(Core.tp_language()), tone = Tone.Neutral) { ui.push(Screen.Settings) },
     ),
 )
 
@@ -91,7 +92,7 @@ private fun profile(ui: PanelActions): PanelContent {
             Row(Core.tp_streak_line()),
             Row("${Core.tp_bond_label()} ${Core.tp_bond()}", bar = ratio(Core.tp_bond(), 100)),
             Row(Core.tp_info_line()),
-            Row(Core.tp_rename_hint(), tone = Tone.Neutral) { ui.rename() },
+            Row(renameLabel(Core.tp_language()), tone = Tone.Neutral) { ui.rename() },
         ),
     )
 }
@@ -301,9 +302,13 @@ private fun trainChoice(ui: PanelActions): PanelContent {
 }
 
 private fun settings(ui: PanelActions) = PanelContent(
-    Core.tp_settings_title(),
+    settingsLabel(Core.tp_language()),
     listOf(
         Row(Core.tp_sound_mode_label(ui.soundMode().ordinal), tone = Tone.Neutral) { ui.cycleSound() },
-        Row(Core.tp_lang_label(), tone = Tone.Neutral) { ui.cycleLanguage() },
+        Row(
+            Core.tp_lang_label(),
+            LANGUAGE_CODES.getOrElse(Core.tp_language()) { "?" },
+            Tone.Neutral,
+        ) { ui.cycleLanguage() },
     ),
 )
