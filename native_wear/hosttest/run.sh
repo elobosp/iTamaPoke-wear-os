@@ -25,3 +25,6 @@ trap 'rm -rf "$OUT"' EXIT
 "$OUT/core_test" late -
 "$OUT/core_test" live -
 "$OUT/core_test" frozen -
+"$OUT/core_test" need-day -
+"$OUT/core_test" need-night -
+"$OUT/core_test" texts -

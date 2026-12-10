@@ -127,7 +127,7 @@ fun DexList(dex: Pokedex, mons: MonsDir) {
                 val caught = Core.tp_dex_caught(number) != 0
                 val known = registered || caught
                 val color = if (registered) RAISED else if (caught) CAUGHT else UNKNOWN
-                item(index + 1, color, onClick = { dex.openDetail(number) }) {
+                item(index + 1, color, onClick = { dex.select(index + 1); dex.openDetail(number) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val thumb = remember(number, known) {
                             mons.thumbs()?.thumb(number, silhouette = !known)

@@ -75,7 +75,7 @@ BattleStats gPlayer{}, gEnemy{};
 BattleRuntime gRun{};
 BattleTurnResult gTurn{};
 bool gAttackMenuOpen = false;
-char gMessage[28] = {0};
+char gMessage[64] = {0};
 bool gLowHpWarned = false;
 
 bool gCatchOffered = false, gCatchTried = false, gCatchDone = false,
@@ -143,7 +143,7 @@ void finishBattle() {
       StrId fmt = S_SPD_GAIN_FMT;
       if (reward.stat == BATTLE_REWARD_ATK) fmt = S_ATK_GAIN_FMT;
       else if (reward.stat == BATTLE_REWARD_DEF) fmt = S_DEF_GAIN_FMT;
-      char out[24];
+      char out[64];
       snprintf(out, sizeof(out), T(fmt), reward.amount);
       gRewardLine = out;
     }
@@ -278,7 +278,7 @@ const char *tp_battle_message() { return gMessage; }
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_round_label() {
   static std::string out;
-  char buf[14];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_ROUND_SHORT_FMT), gRun.round + 1);
   out = buf;
   return out.c_str();
@@ -289,7 +289,7 @@ const char *tp_battle_player_label() {
   static std::string out;
   Pet &pet = tp_battle_pet();
   const char *name = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
-  char buf[28];
+  char buf[64];
   snprintf(buf, sizeof(buf), "%s Lv.%u", name, gPlayer.level);
   out = buf;
   return out.c_str();
@@ -297,14 +297,14 @@ const char *tp_battle_player_label() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_enemy_label() {
   static std::string out;
-  char buf[28];
+  char buf[64];
   snprintf(buf, sizeof(buf), "%s Lv.%u", dexName(gDex), gLevel);
   out = buf;
   return out.c_str();
 }
 EMSCRIPTEN_KEEPALIVE const char *tp_battle_rest_text() {
   static std::string out;
-  char buf[18];
+  char buf[64];
   snprintf(buf, sizeof(buf), "%s %u", T(S_REST), gRun.restUsesLeft);
   out = buf;
   return out.c_str();
@@ -325,7 +325,7 @@ void performAction(BattleAction action) {
   } else if (gTurn.counterReady) {
     snprintf(gMessage, sizeof(gMessage), "%s", T(S_COUNTER_READY));
   } else if (gTurn.playerRested) {
-    char heal[18];
+    char heal[64];
     snprintf(heal, sizeof(heal), T(S_RESTED_FMT), gTurn.playerHeal);
     snprintf(gMessage, sizeof(gMessage), "%s %s", heal, T(S_GUARD));
   } else if (gTurn.playerDamage > 0) {
@@ -371,7 +371,7 @@ const char *tp_battle_result_text() { return T(gTurn.playerWon ? S_WIN : S_LOSS)
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_rounds_line() {
   static std::string out;
-  char buf[20];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_ROUNDS_FMT), gRun.round);
   out = buf;
   return out.c_str();
@@ -379,7 +379,7 @@ const char *tp_battle_rounds_line() {
 EMSCRIPTEN_KEEPALIVE
 const char *tp_battle_damage_line() {
   static std::string out;
-  char buf[28];
+  char buf[64];
   snprintf(buf, sizeof(buf), T(S_DAMAGE_FMT), gRun.playerDamageTotal, gRun.enemyDamageTotal);
   out = buf;
   return out.c_str();

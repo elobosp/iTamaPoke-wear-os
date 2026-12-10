@@ -8,6 +8,7 @@ import android.text.Layout as TextLayout
 import android.text.StaticLayout
 import android.text.TextPaint
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.panel.shortHint
 import com.itamapoke.wear.dex.Thumb
 
 /** Language codes of the entry files, in tp_set_language's order. */
@@ -62,7 +63,7 @@ internal fun PetRenderer.drawDexDetail(
         fill.color = if (i == page) Palette.ink else Palette.track
         c.drawCircle(x, 396f, if (i == page) 8f else 7f, fill)
     }
-    write(c, TextSlot.DexBack, Core.tp_detail_back_text())
+    write(c, TextSlot.DexBack, shortHint(Core.tp_detail_back_text()))
 }
 
 private fun PetRenderer.typeChips(c: Canvas, dex: Int) {

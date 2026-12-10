@@ -3,6 +3,7 @@
 package com.itamapoke.wear.panel
 
 import com.itamapoke.wear.audio.SoundMode
+import com.itamapoke.wear.download.DownloadState
 import com.itamapoke.wear.core.Core
 import com.itamapoke.wear.ui.LANGUAGE_CODES
 import com.itamapoke.wear.ui.Tone
@@ -17,7 +18,13 @@ class Row(
     val act: (() -> Unit)? = null,
 )
 
-class PanelContent(val title: String, val rows: List<Row>)
+class PanelContent(
+    val title: String,
+    val rows: List<Row>,
+    val state: Int = 0,
+    /** A row that does nothing, for when [state] changes. */
+    val rest: Int = 0,
+)
 
 /** What a button can ask of the screen around the list. */
 interface PanelActions {
@@ -34,6 +41,17 @@ interface PanelActions {
     fun soundMode(): SoundMode
     fun cycleSound()
     fun cycleLanguage()
+
+    /** Notices with the app closed. */
+    fun noticesOn(): Boolean
+    fun toggleNotices()
+
+    /** Sprites, cries and texts fetched onto the watch. */
+    fun download(): DownloadState
+    fun toggleDownload()
+
+    /** Shows the gesture tutorial again. */
+    fun help()
 }
 
 private const val SFX_TAP = 0
@@ -227,15 +245,20 @@ private fun progress() = PanelContent(
 
 private fun expedition(ui: PanelActions): PanelContent {
     val rows = mutableListOf<Row>()
+    val state = when {
+        Core.tp_expedition_ready() != 0 -> 2
+        Core.tp_expedition_active() != 0 -> 1
+        else -> 0
+    }
     when {
-        Core.tp_expedition_ready() != 0 -> {
+        state == 2 -> {
             rows += Row(Core.tp_expedition_found_line())
             rows += Row(Core.tp_expedition_claim_text(), tone = Tone.Ok) {
                 Core.tp_claim_expedition()
                 ui.changed(SFX_MEDAL)
             }
         }
-        Core.tp_expedition_active() != 0 ->
+        state == 1 ->
             rows += Row(Core.tp_expedition_back_in_line(), Core.tp_expedition_wait_text())
         else -> {
             if (Core.tp_expedition_inventory_full() != 0) {
@@ -261,6 +284,8 @@ private fun expedition(ui: PanelActions): PanelContent {
             }
         }
     }
+    // Waiting or found, the first line does nothing; idle, the inventory heading.
+    val rest = if (state == 0) rows.size else 0
     rows += Row(Core.tp_inventory_title())
     for (item in 0 until 4) {
         val count = Core.tp_expedition_item_count(item)
@@ -275,7 +300,7 @@ private fun expedition(ui: PanelActions): PanelContent {
             }
         }
     }
-    return PanelContent(Core.tp_expedition_title(), rows)
+    return PanelContent(Core.tp_expedition_title(), rows, state, rest)
 }
 
 private fun trainChoice(ui: PanelActions): PanelContent {
@@ -304,11 +329,26 @@ private fun trainChoice(ui: PanelActions): PanelContent {
 private fun settings(ui: PanelActions) = PanelContent(
     settingsLabel(Core.tp_language()),
     listOf(
-        Row(Core.tp_sound_mode_label(ui.soundMode().ordinal), tone = Tone.Neutral) { ui.cycleSound() },
+        Row(
+            soundTitle(Core.tp_language()),
+            soundValue(ui.soundMode(), Core.tp_language()),
+            Tone.Neutral,
+        ) { ui.cycleSound() },
         Row(
             Core.tp_lang_label(),
             LANGUAGE_CODES.getOrElse(Core.tp_language()) { "?" },
             Tone.Neutral,
         ) { ui.cycleLanguage() },
+        Row(
+            noticesTitle(Core.tp_language()),
+            yesNo(ui.noticesOn(), Core.tp_language()),
+            Tone.Neutral,
+        ) { ui.toggleNotices() },
+        Row(
+            contentTitle(Core.tp_language()),
+            ui.download().let { downloadValue(it.kind, it.percent, Core.tp_language()) },
+            Tone.Neutral,
+        ) { ui.toggleDownload() },
+        Row(helpLabel(Core.tp_language()), tone = Tone.Neutral) { ui.help() },
     ),
 )

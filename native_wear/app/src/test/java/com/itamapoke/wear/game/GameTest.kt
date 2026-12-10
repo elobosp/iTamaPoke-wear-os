@@ -11,6 +11,8 @@ import org.junit.rules.TemporaryFolder
 private class RecordingCore : PetCore {
     val calls = mutableListOf<String>()
     var state = byteArrayOf(7, 7)
+    var inCeremony = false
+    override fun ceremony() = inCeremony
     override fun seed(seed: Int) { calls += "seed" }
     override fun importState(data: ByteArray) { calls += "import"; state = data }
     override fun exportState(): ByteArray { calls += "export"; return state }
@@ -158,5 +160,48 @@ class GameTest {
         g.start(0)
         g.start(5000)
         assertEquals(1, core.calls.count { it == "seed" })
+    }
+
+    @Test fun a_failed_write_keeps_the_game_running() {
+        val g = Game(SaveStore(tmp.newFile("not-a-folder")), core)
+        g.start(0)
+        g.saveNow(1_000)
+        g.frame(20_000)
+    }
+
+    @Test fun time_away_waits_for_a_ceremony_to_end() {
+        val g = game()
+        g.start(0)
+        core.inCeremony = true
+        core.calls.clear()
+        g.frame(200_000)
+        assertEquals(listOf("tick:200000"), core.calls.filter { it != "export" })
+        core.inCeremony = false
+        core.calls.clear()
+        g.frame(200_100)
+        assertEquals("resume:200100", core.calls.first())
+    }
+
+    @Test fun a_dimmed_pet_lives_by_the_closed_app_rules() {
+        val g = game()
+        g.start(0)
+        core.calls.clear()
+        g.doze(60_000)
+        g.doze(124_999)  // the core drops anything short of two minutes
+        assertEquals(emptyList<String>(), core.calls)
+        g.doze(125_000)
+        assertEquals(listOf("resume:125000", "tick:125000", "export"), core.calls)
+        core.calls.clear()
+        g.doze(180_000)  // counting starts again
+        assertEquals(emptyList<String>(), core.calls)
+    }
+
+    @Test fun a_dimmed_dialog_still_holds_time() {
+        val g = game()
+        g.start(0)
+        g.frame(100, frozen = true)  // the dialog is up before the screen dims
+        core.calls.clear()
+        g.doze(200_000, frozen = true)
+        assertEquals(emptyList<String>(), core.calls)
     }
 }

@@ -18,6 +18,7 @@ object Core {
     external fun tp_hygiene(): Int
     external fun tp_poops(): Int
     external fun tp_sleeping(): Int
+    external fun tp_minutes_until_need(low: Int): Int
     external fun tp_level(): Int
     external fun tp_name(): String
     external fun tp_feed_berry(color: Int)

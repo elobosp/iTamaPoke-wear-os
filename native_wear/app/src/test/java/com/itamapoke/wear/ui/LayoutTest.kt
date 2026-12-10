@@ -1,6 +1,9 @@
 package com.itamapoke.wear.ui
 
 import com.itamapoke.wear.battle.BattleButton
+import com.itamapoke.wear.panel.shortBattleLabel
+import com.itamapoke.wear.panel.shortHint
+import com.itamapoke.wear.panel.shortLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,5 +98,47 @@ class LayoutTest {
         val (cut, min) = Layout.fitText("abcdefghijklmnop", 34f, 120f, measure)
         assertEquals(22f, min, 0f)
         assertTrue(cut.endsWith("…") && measure(cut, min) <= 120f)
+    }
+
+    private fun assertFits(slot: TextSlot, shown: String) = assertTrue(
+        "$slot: $shown",
+        shown.length * 0.6f * Layout.minTextUnits <= slot.maxWidth,
+    )
+
+    // The core's own words in es, en, fr, de, it and pt (upstream-expanded/i18n.cpp).
+    @Test fun the_battle_words_fit_in_every_language() {
+        val words = mapOf(
+            TextSlot.Attack to "ATACAR ATTACK ATTAQUE ANGRIFF ATTACCA",
+            TextSlot.Dodge to "ESQUIVAR DODGE ESQUIVE AUSWEICHEN SCHIVA DESVIAR",
+            TextSlot.RunButton to "HUIR RUN FUIR FLIEHEN FUGGI FUGIR",
+        ).mapValues { it.value.split(" ") } + mapOf(
+            TextSlot.Rest to listOf("DESCANSAR 2", "REST 2", "REPOS 2", "RUHEN 2", "RIPOSA 2"),
+            TextSlot.BattleTitle to listOf(
+                "COMBATE SALVAJE", "WILD BATTLE", "COMBAT SAUVAGE", "WILDER KAMPF",
+                "LOTTA SELVATICA", "BATALHA SELVAGEM",
+            ),
+        )
+        for ((slot, list) in words) for (word in list) assertFits(slot, shortBattleLabel(word))
+    }
+
+    @Test fun a_shortened_rest_keeps_the_rests_left() {
+        assertEquals("CURA 2", shortBattleLabel("DESCANSAR 2"))
+    }
+
+    @Test fun a_name_and_level_fit_beside_the_rival() {
+        for (label in listOf("BULBASAUR Lv.12", "CHARMANDER Lv.100", "ABCDEFGHIJK Lv.100")) {
+            assertFits(TextSlot.PlayerLabel, shortLevel(label))
+            assertFits(TextSlot.EnemyLabel, shortLevel(label))
+        }
+        assertEquals("PIKACHU Lv.7", shortLevel("PIKACHU Lv.7"))
+        assertEquals("CHARMANDER 12", shortLevel("CHARMANDER Lv.12"))
+    }
+
+    @Test fun the_pokedex_back_hint_fits_in_every_language() {
+        val hints = listOf(
+            "tap to go back", "toca para volver", "touche pour revenir",
+            "tippen: zurueck", "tocca per tornare", "toque para voltar",
+        )
+        for (hint in hints) assertFits(TextSlot.DexBack, shortHint(hint))
     }
 }

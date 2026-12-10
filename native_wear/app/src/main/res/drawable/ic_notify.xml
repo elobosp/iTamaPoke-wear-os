@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An egg: notification icons show only their shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3C8,3 5,10 5,14C5,18.4 8.1,21 12,21C15.9,21 19,18.4 19,14C19,10 16,3 12,3Z" />
+</vector>

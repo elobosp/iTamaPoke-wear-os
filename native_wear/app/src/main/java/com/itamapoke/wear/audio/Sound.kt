@@ -23,8 +23,11 @@ class Sound(context: Context) {
             prefs.edit().putInt("sound", value.ordinal).apply()
         }
 
+    /** A dimmed screen keeps quiet. */
+    var muted = false
+
     fun play(id: Int) {
-        if (!mode.buzzes) return
+        if (muted || !mode.buzzes) return
         val samples = cache[id] ?: Synth.render(id)?.also { cache[id] = it } ?: return
         vibrator?.vibrate(VibrationEffect.createOneShot(BUZZ_MS, VibrationEffect.DEFAULT_AMPLITUDE))
         if (!mode.sounds) return
@@ -51,9 +54,10 @@ class Sound(context: Context) {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(samples.size * 2)
             .build()
-        track.write(samples, 0, samples.size)
-        track.play()
-        playing.addLast(track)
+        runCatching {
+            track.write(samples, 0, samples.size)
+            track.play()
+        }.onSuccess { playing.addLast(track) }.onFailure { track.release() }
     }
 
     fun release() {

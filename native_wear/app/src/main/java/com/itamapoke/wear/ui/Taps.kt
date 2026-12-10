@@ -32,6 +32,8 @@ sealed interface Command {
 
     /** The button in the battle's attack menu. */
     object PressBattle : Command
+    /** The button on a tutorial page. */
+    object NextTip : Command
     object Accept : Command
     object Decline : Command
 }

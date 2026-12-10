@@ -7,6 +7,8 @@ import com.itamapoke.wear.battle.BattleButton
 import com.itamapoke.wear.battle.BattleStep
 import com.itamapoke.wear.battle.Encounter
 import com.itamapoke.wear.core.Core
+import com.itamapoke.wear.panel.shortBattleLabel
+import com.itamapoke.wear.panel.shortLevel
 
 private const val GROUND = 292f
 
@@ -33,8 +35,8 @@ internal fun PetRenderer.drawBattle(
     val over = Core.tp_battle_resolved() != 0
 
     write(c, TextSlot.BattleTitle, Core.tp_battle_title_text(), night, plate = true)
-    write(c, TextSlot.PlayerLabel, Core.tp_battle_player_label(), night, plate = true)
-    write(c, TextSlot.EnemyLabel, Core.tp_battle_enemy_label(), night, plate = true)
+    write(c, TextSlot.PlayerLabel, shortLevel(Core.tp_battle_player_label()), night, plate = true)
+    write(c, TextSlot.EnemyLabel, shortLevel(Core.tp_battle_enemy_label()), night, plate = true)
     hpBar(c, 44f, Core.tp_battle_player_hp(), Core.tp_battle_player_max_hp(), Palette.barOk)
     hpBar(c, 282f, Core.tp_battle_enemy_hp(), Core.tp_battle_enemy_max_hp(), Palette.barBad)
     // Already in the Pokedex: the same small mark as the web build.
@@ -78,8 +80,8 @@ private fun PetRenderer.drawBattleMoves(c: Canvas, night: Boolean, encounter: En
         )
     }
     button(c, BattleButton.Attack, Tone.Danger, TextSlot.Attack, Core.tp_battle_attack_text(), encounter)
-    button(c, BattleButton.Dodge, Tone.Blue, TextSlot.Dodge, Core.tp_battle_dodge_text(), encounter)
-    button(c, BattleButton.Rest, Tone.Ok, TextSlot.Rest, Core.tp_battle_rest_text(), encounter)
+    button(c, BattleButton.Dodge, Tone.Blue, TextSlot.Dodge, shortBattleLabel(Core.tp_battle_dodge_text()), encounter)
+    button(c, BattleButton.Rest, Tone.Ok, TextSlot.Rest, shortBattleLabel(Core.tp_battle_rest_text()), encounter)
 }
 
 private fun PetRenderer.drawBattleResult(c: Canvas, night: Boolean, encounter: Encounter) {

@@ -14,7 +14,7 @@ enum class BattleButton(val left: Float, val top: Float, val width: Float, val h
     Attack(58f, 348f, 108f, 58f),
     Dodge(179f, 348f, 108f, 58f),
     Rest(300f, 348f, 108f, 58f),
-    Run(188f, 66f, 90f, 40f),
+    Run(183f, 66f, 100f, 40f),
     Quick(74f, 292f, 150f, 50f),
     Heavy(242f, 292f, 150f, 50f),
     CloseAttacks(0f, 0f, 0f, 0f),  // anywhere else, or a double press
@@ -55,6 +55,7 @@ class Encounter(private val core: BattleCore, stepPx: Float) {
     private val ring = FocusRing(1, stepPx)
     private var changedAt = -SETTLE_MS
     private var inputAt = 0L
+    private var outcome = false
 
     val buttons: List<BattleButton>
         get() = step?.let { buttonsOf(it) } ?: emptyList()
@@ -75,6 +76,12 @@ class Encounter(private val core: BattleCore, stepPx: Float) {
 
     fun awake(nowMs: Long) = fighting && nowMs - inputAt < AWAKE_MS
 
+    /** The battle or invitation has only just left the screen. */
+    fun justClosed(nowMs: Long) = step == null && settling(nowMs)
+
+    /** True once after the battle has changed the pet. */
+    fun takeOutcome() = outcome.also { outcome = false }
+
     /** Follows the core; call once a frame and after acting. */
     fun sync(nowMs: Long) {
         val next = when {
@@ -87,6 +94,9 @@ class Encounter(private val core: BattleCore, stepPx: Float) {
             else -> null
         }
         if (next == step) return
+        if (next == BattleStep.Catch || next == BattleStep.Result || step == BattleStep.Catch) {
+            outcome = true
+        }
         step = next
         changedAt = nowMs
         if (next == null) return

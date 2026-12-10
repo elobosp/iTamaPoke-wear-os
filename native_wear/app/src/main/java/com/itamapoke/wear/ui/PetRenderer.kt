@@ -36,6 +36,8 @@ data class SceneUi(
     val dexPage: Int,
     val cryProgress: Float?,
     val nameFocused: Boolean,
+    /** The tutorial page on top of everything, if any. */
+    val tip: Int?,
 )
 
 private val BUBBLE_EDGE = rgb565ToArgb(0x7E3D)
@@ -62,10 +64,11 @@ class PetRenderer(internal val mons: MonsDir) {
 
     fun draw(c: Canvas, nowMs: Long, hour: Int, ui: SceneUi) {
         when {
+            ui.tip != null -> drawTutorial(c, ui.tip, Core.tp_language())
             Core.tp_awaiting_starter() != 0 -> drawStarters(c, ui.starterPage, ui.starterSelected)
             ui.dexDetail != null ->
                 drawDexDetail(c, nowMs, ui.dexDetail, ui.dexPage, ui.cryProgress)
-            ui.arcade != null -> drawArcade(c, nowMs, hour, ui.arcade)
+            ui.arcade != null -> drawArcade(c, ui.arcade.clock(nowMs), hour, ui.arcade)
             ui.encounter.fighting -> drawBattle(c, nowMs, hour, ui.encounter)
             Core.tp_ceremony() != 0 || Core.tp_evolving_now() != 0 -> drawCeremony(c, nowMs, hour)
             else -> drawIdle(c, nowMs, hour, ui)

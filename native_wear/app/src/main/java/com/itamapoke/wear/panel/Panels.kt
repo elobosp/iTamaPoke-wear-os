@@ -18,6 +18,7 @@ class Panels(stepPx: Float) {
     private val left = mutableListOf<Int>()  // the selection under each screen
     private val ring = FocusRing(1, stepPx)
     private var rows = Int.MAX_VALUE
+    private var state: Int? = null  // of the screen on top
 
     val screen: Screen?
         get() = stack.lastOrNull()
@@ -43,6 +44,7 @@ class Panels(stepPx: Float) {
     fun push(screen: Screen) {
         left += selected
         stack += screen
+        state = null
         selected = 0
         rows = Int.MAX_VALUE
     }
@@ -50,20 +52,25 @@ class Panels(stepPx: Float) {
     fun back() {
         if (!isOpen) return
         stack.removeAt(stack.lastIndex)
+        state = null
         selected = left.removeLastOrNull() ?: 0
         rows = Int.MAX_VALUE
     }
 
     fun close() {
         stack.clear()
+        state = null
         left.clear()
         selected = 0
         rows = Int.MAX_VALUE
     }
 
-    /** The screen has [rows] rows now. */
-    fun fit(rows: Int) {
+    /** The screen has [rows] rows now. When its [state] changes under the
+     *  player, the selection lands on [rest] so a second press acts on nothing. */
+    fun fit(rows: Int, state: Int = 0, rest: Int = 0) {
         this.rows = rows
+        if (this.state != null && this.state != state) selected = rest
+        this.state = state
         selected = selected.coerceIn(0, maxOf(0, rows - 1))
     }
 

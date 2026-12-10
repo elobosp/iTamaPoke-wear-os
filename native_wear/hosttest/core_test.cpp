@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "audio.h"
+#include "i18n.h"
 
 extern "C" {
 void tp_seed_random(uint32_t seed);
@@ -41,6 +42,7 @@ int tp_wants_evolve();
 void tp_evolve();
 void tp_decline_evolve();
 int tp_evolving_now();
+int tp_minutes_until_need(int low);
 }
 extern void (*tp_sfx_hook)(int);
 
@@ -311,6 +313,74 @@ static void readPhase(const char *path) {
   CHECK(tp_is_egg() == egg);
 }
 
+// The notice must come when the offline rules really drop a bar, and not before.
+static int lowest() {
+  int low = tp_fullness();
+  for (int v : {tp_joy(), tp_energy(), tp_hygiene()}) low = v < low ? v : low;
+  return low;
+}
+
+static void need_matches_the_offline_rules(int64_t start) {
+  tp_resume(1000);  // forget whatever the previous run left
+  g_fake_epoch = start;
+  tp_import_state(nullptr, 0);
+  tp_resume(1000);
+  tp_tick(1000);
+  CHECK(tp_awaiting_starter() == 1);
+  CHECK(tp_minutes_until_need(25) == -1);  // nobody to care for yet
+  tp_choose_starter(258);
+  const int hatch = tp_minutes_until_need(25);
+  CHECK(tp_is_egg() == 1 && hatch >= 1 && hatch <= 3);
+  g_fake_epoch += 180;
+  tp_resume(181000);
+  CHECK(tp_is_egg() == 0);
+
+  const int n = tp_minutes_until_need(25);
+  const std::vector<uint8_t> blob = exportState();
+  const int64_t left = g_fake_epoch;
+  CHECK(n >= 2);
+
+  g_fake_epoch = left + (n - 1) * 60;
+  tp_resume(200000);
+  CHECK(lowest() >= 25);
+
+  g_fake_epoch = left;
+  tp_import_state(blob.data(), (int)blob.size());
+  tp_resume(300000);
+  g_fake_epoch = left + n * 60;
+  tp_resume(400000);
+  CHECK(lowest() < 25);
+  CHECK(tp_minutes_until_need(25) == 0);  // already low
+
+  tp_toggle_light();
+  CHECK(tp_sleeping() == 1 && tp_minutes_until_need(25) == -1);
+}
+
+// The glue formats into 64-byte buffers: every string must fit with what goes
+// into it, or an accented letter is cut in half.
+static void texts_fit_their_buffers() {
+  for (int lang = 0; lang < LANG_COUNT; ++lang) {
+    setLang((Lang)lang);
+    for (int id = 0; id < STR_COUNT; ++id) {
+      const char *s = T((StrId)id);
+      const size_t room = std::strstr(s, "%s") ? 24 : 8;
+      if (std::strlen(s) + room >= 64) {
+        std::printf("  too long [%d][%d] %s\n", lang, id, s);
+        g_failures++;
+      }
+    }
+  }
+  setLang((Lang)0);
+  CHECK(std::strstr(T(S_PROGRESS), "PROGRESO") != nullptr);
+}
+
+// The Spanish row is the one the player reads.
+static void spanish_is_written_properly() {
+  setLang((Lang)0);
+  CHECK(std::strcmp(T(S_EVO_LABEL), "EVOLUCI\xC3\x93N") == 0);
+  CHECK(std::strstr(T(S_NEEDS_BATH), "ba\xC3\xB1o") != nullptr);
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     std::printf("usage: core_test write|read|away|back <save file>\n");
@@ -319,6 +389,14 @@ int main(int argc, char **argv) {
   std::printf("core_test %s\n", argv[1]);
   if (std::strcmp(argv[1], "write") == 0) writePhase(argv[2]);
   else if (std::strcmp(argv[1], "read") == 0) readPhase(argv[2]);
+  else if (std::strcmp(argv[1], "need-day") == 0)
+    need_matches_the_offline_rules(1765000000 + 5 * 3600);   // 10:00 UTC
+  else if (std::strcmp(argv[1], "need-night") == 0)
+    need_matches_the_offline_rules(1765000000 + 18 * 3600);  // 23:00 UTC
+  else if (std::strcmp(argv[1], "texts") == 0) {
+    texts_fit_their_buffers();
+    spanish_is_written_properly();
+  }
   else if (std::strcmp(argv[1], "late") == 0) a_late_goodbye_is_not_already_over();
   else if (std::strcmp(argv[1], "live") == 0) open_time_counts_once();
   else if (std::strcmp(argv[1], "frozen") == 0) an_answer_survives_the_resume_after_it();

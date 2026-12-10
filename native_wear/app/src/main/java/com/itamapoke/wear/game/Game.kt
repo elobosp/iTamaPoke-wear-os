@@ -12,6 +12,9 @@ interface PetCore {
     /** The core stayed alive without ticks for a while; see tp_resume. */
     fun resume(nowMs: Int)
 
+    /** A farewell, release or runaway is playing. */
+    fun ceremony(): Boolean = false
+
     /** Moves the clock without running game time; see tp_set_clock. */
     fun setClock(nowMs: Int)
 }
@@ -22,6 +25,10 @@ private const val AUTOSAVE_MS = 15_000L
  *  the background. Shorter ones the core replays as ordinary minutes; its
  *  offline rules ignore anything under two. */
 private const val ABSENCE_MS = 120_000L
+
+/** A dimmed screen waits this long before moving the pet on: two minutes and
+ *  a margin, since the core counts whole seconds. */
+private const val DOZE_MS = 125_000L
 
 class Game(
     private val store: SaveStore,
@@ -68,6 +75,13 @@ class Game(
         }
     }
 
+    /** A refresh of the dimmed screen. Nobody is playing, so the time is not
+     *  run minute by minute: it adds up and goes in as time away, with the
+     *  rules of a closed app. */
+    fun doze(nowMs: Long, frozen: Boolean = false) {
+        if (nowMs - lastSeenMs >= DOZE_MS) frame(nowMs, frozen)
+    }
+
     /** Runs what the player decided in a dialog, on a clock set to now so its
      *  animation is not already over. [awayFirst]: it starts a ceremony, which
      *  resuming afterwards would cancel. Otherwise the decision comes before
@@ -89,11 +103,17 @@ class Game(
         if (!started || paused) return
         // Exporting stamps the state as current, so time away goes in first.
         catchUp(nowMs)
-        store.write(core.exportState())
+        // A full or failing disk must not close the game: the old save stays
+        // and the next autosave tries again.
+        runCatching { store.write(core.exportState()) }
     }
 
     private fun catchUp(nowMs: Long) {
-        if (nowMs - lastSeenMs >= ABSENCE_MS) core.resume(nowMs.toInt())
+        if (nowMs - lastSeenMs >= ABSENCE_MS) {
+            // Resuming would cut a farewell short; it waits until that is over.
+            if (core.ceremony()) return
+            core.resume(nowMs.toInt())
+        }
         lastSeenMs = nowMs
     }
 }
