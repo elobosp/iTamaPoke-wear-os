@@ -186,6 +186,10 @@ The short version — easiest first:
 | **Signed `.ipa` from GitHub Actions** | paid Apple Developer account ($99/yr) | Mac or Windows | installs correctly | No sideloading tool needed at all |
 | **Build with Xcode yourself** | a Mac | Mac only | most reliable path | For anyone comfortable with Xcode already |
 
+**This fork publishes no unsigned `.ipa` and no Wear OS `.apk`.** It is public
+and [LICENSE](LICENSE) does not allow handing builds to others, so CI builds
+them without uploading them: build your own locally.
+
 **A free Apple ID cannot sideload the watch app, full stop** — a free
 provisioning profile can't cover a second, embedded watchOS app. The
 "Build (unsigned)" CI job produces two `.ipa` files for exactly this reason:

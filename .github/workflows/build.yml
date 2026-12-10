@@ -1,5 +1,9 @@
 name: Build (unsigned)
 
+# Builds the two .ipa files but does not publish them: this repository is
+# public and LICENSE does not allow handing builds to others. Build your own
+# locally to install it. What follows describes the two files.
+#
 # Produces TWO unsigned .ipa files, for people WITHOUT a paid Apple Developer
 # account. Neither is installable as-is: sign one with your own free Apple ID
 # via a resigning tool (see README "Installing"). CI cannot do free personal
@@ -140,17 +144,3 @@ jobs:
             echo "AltStore/SideStore/Sideloadly. Apple Watch install for a free account"
             echo "requires building from source in Xcode directly, not an .ipa."
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TamaPoke-unsigned-nowatch-ipa
-          path: build/TamaPoke-unsigned-nowatch.ipa
-          if-no-files-found: error
-          retention-days: 30
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TamaPoke-unsigned-withwatch-ipa
-          path: build/TamaPoke-unsigned-withwatch.ipa
-          if-no-files-found: error
-          retention-days: 30
