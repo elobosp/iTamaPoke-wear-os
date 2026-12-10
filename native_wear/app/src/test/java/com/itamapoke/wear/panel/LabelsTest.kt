@@ -51,6 +51,7 @@ class LabelsTest {
     @Test fun the_download_row_shows_how_far_it_is() {
         assertEquals("BAJANDO 45%", downloadValue(Download.Running, 45, 0))
         assertEquals("COMPLETO", downloadValue(Download.Done, 0, 0))
+        assertEquals("ESPERA BATERÍA Y WI-FI", downloadValue(Download.Waiting, 0, 0))
         for (language in 0..7) {
             val shown = Download.values().map { downloadValue(it, 0, language) }
             assertEquals(shown.size, shown.toSet().size)

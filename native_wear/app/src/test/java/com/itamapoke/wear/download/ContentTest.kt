@@ -101,6 +101,12 @@ class ContentTest {
         assertFalse("p001.bin" in names())
     }
 
+    @Test fun half_a_battery_is_enough_without_the_charger() {
+        assertTrue(powered(charging = false, level = 50))
+        assertFalse(powered(charging = false, level = 49))
+        assertTrue(powered(charging = true, level = 5))
+    }
+
     @Test fun losing_the_charger_or_the_network_is_not_a_failure() {
         assertEquals(Verdict.Done, verdict(complete = true, blocked = false, failures = 0))
         assertEquals(Verdict.Wait, verdict(complete = false, blocked = true, failures = 99))
