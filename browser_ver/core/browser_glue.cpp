@@ -100,7 +100,14 @@ void tp_tick(uint32_t nowMs) {
     gLastClockSyncMs = nowMs;
   } else if (nowMs - gLastClockSyncMs >= kClockSyncIntervalMs) {
     gLastClockSyncMs = nowMs;
+#ifdef __EMSCRIPTEN__
     gPet.syncClock((uint32_t)std::time(nullptr));
+#else
+    // Native hosts only note the time here: update() replays every running
+    // minute and tp_resume() covers absences, so syncClock() would apply the
+    // same minutes a second time. (The web build keeps iOS's behaviour.)
+    gPet.setClock((uint32_t)std::time(nullptr));
+#endif
   }
   gPet.update(g_millis);
 }

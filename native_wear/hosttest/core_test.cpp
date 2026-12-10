@@ -31,6 +31,7 @@ int tp_can_runaway();
 int tp_ceremony();
 void tp_release();
 void tp_set_clock(uint32_t nowMs);
+int tp_level();
 }
 extern void (*tp_sfx_hook)(int);
 
@@ -186,6 +187,22 @@ static void a_late_goodbye_is_not_already_over() {
   CHECK(tp_ceremony() == 3);
 }
 
+// Time with the app open is played once: ten hours are ten levels, not the
+// twenty that also replaying them as "time away" would give.
+static void open_time_counts_once() {
+  tp_seed_random(9);
+  uint32_t ms = 1000;
+  tp_tick(ms);
+  tp_choose_starter(258);
+  for (int i = 0; i < 600; i++) {
+    ms += 60000;
+    g_fake_epoch += 60;
+    tp_tick(ms);
+  }
+  std::printf("  level after ten hours open: %d\n", tp_level());
+  CHECK(tp_level() == 11);
+}
+
 static void writePhase(const char *path) {
   sfx_reaches_the_hook();
   imported_keys_survive_export();
@@ -246,6 +263,7 @@ int main(int argc, char **argv) {
   if (std::strcmp(argv[1], "write") == 0) writePhase(argv[2]);
   else if (std::strcmp(argv[1], "read") == 0) readPhase(argv[2]);
   else if (std::strcmp(argv[1], "late") == 0) a_late_goodbye_is_not_already_over();
+  else if (std::strcmp(argv[1], "live") == 0) open_time_counts_once();
   else if (std::strcmp(argv[1], "away") == 0) absence_is_applied_once(argv[2]);
   else killed_process_matches(argv[2]);
   std::printf(g_failures ? "  %d FAILED\n" : "  OK\n", g_failures);

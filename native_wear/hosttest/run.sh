@@ -23,3 +23,4 @@ trap 'rm -rf "$OUT"' EXIT
 "$OUT/core_test" away "$OUT/away.bin"
 "$OUT/core_test" back "$OUT/away.bin"
 "$OUT/core_test" late -
+"$OUT/core_test" live -
